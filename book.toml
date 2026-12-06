@@ -5,10 +5,10 @@ src = "docs"
 title = "Lighting Documentation"
 
 [build]
-build-dir = "book"
+build-dir = "book/docs"
 
 [output.html]
 git-repository-url = "https://github.com/jiacai2050/lighting"
 edit-url-template = "https://github.com/jiacai2050/lighting/edit/main/{path}"
-site-url = "/lighting/"
+site-url = "/lighting/docs/"
 additional-js = ["docs/mermaid-init.js"]

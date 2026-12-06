@@ -53,6 +53,9 @@ jobs:
       - name: Build with mdBook
         run: mdbook build
 
+      - name: Copy Landing Page to Site Root
+        run: cp docs/landing.html ./book/index.html
+
       - name: Copy API Documentation to Book
         run: cp -r zig-out/docs ./book/apidocs
 

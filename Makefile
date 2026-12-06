@@ -41,6 +41,7 @@ run-fs: ## Run the static file server example
 docs: ## Build documentation with mdBook and Zig API docs
 	zig build docs
 	mdbook build
+	@cp docs/landing.html book/index.html
 	@mkdir -p book/apidocs
 	@cp -r zig-out/docs/* book/apidocs/
 	@if [ -f bench/report/latest.html ]; then \

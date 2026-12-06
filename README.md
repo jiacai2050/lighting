@@ -6,10 +6,13 @@
 
 *Fast throughput, deterministic memory overhead, zero external dependencies.*
 
-[![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue.svg)](https://jiacai2050.github.io/lighting/)
+[![Website](https://img.shields.io/badge/website-lighting-f59e0b.svg)](https://jiacai2050.github.io/lighting/)
+[![Documentation](https://img.shields.io/badge/docs-mdBook-blue.svg)](https://jiacai2050.github.io/lighting/docs/)
 [![Discussions](https://img.shields.io/badge/Discussions-GitHub-blue.svg)](https://github.com/jiacai2050/lighting/discussions)
 [![Zig](https://img.shields.io/badge/Zig-0.17.0-orange.svg)](https://ziglang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
+**[Website](https://jiacai2050.github.io/lighting/) · [Documentation](https://jiacai2050.github.io/lighting/docs/) · [API Reference](https://jiacai2050.github.io/lighting/apidocs/index.html) · [Benchmarks](https://jiacai2050.github.io/lighting/bench/latest.html)**
 
 </div>
 

@@ -1,424 +1,1147 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lighting Benchmark Report - {{DATE_STR}}</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        :root {
-            --bg: #0f172a;
-            --surface: #1e293b;
-            --border: #334155;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --accent-zig: #f59e0b;
-            --accent-rust: #ef4444;
-            --accent-go: #06b6d4;
-            --highlight: #10b981;
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lighting Benchmark Suite | {{DATE_STR}}</title>
+  <meta name="description" content="Comparative HTTP/1.1 benchmark telemetry across Zig Lighting, Rust actix-web, Go fasthttp, and Go net/http.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    (function () {
+      var pref = 'auto';
+      try {
+        var stored = localStorage.getItem('lighting-theme-pref');
+        if (stored === 'light' || stored === 'dark' || stored === 'auto') pref = stored;
+      } catch (e) {}
+      var sysDark = !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var resolved = pref === 'auto' ? (sysDark ? 'dark' : 'light') : pref;
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.setAttribute('data-theme-pref', pref);
+    })();
+  </script>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #05060A;
+      --bg-glow:
+        radial-gradient(ellipse 70% 36% at 50% 0%, rgba(255, 176, 32, 0.11), transparent 70%),
+        radial-gradient(ellipse 50% 35% at 88% 18%, rgba(56, 189, 248, 0.07), transparent 72%);
+      --header-scrolled: rgba(5, 6, 10, 0.86);
+      --surface: rgba(14, 18, 28, 0.78);
+      --surface-solid: #0E121C;
+      --surface-inset: rgba(5, 6, 10, 0.6);
+      --surface-hover: rgba(255, 255, 255, 0.028);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+      --accent: #FFB020;
+      --accent-text: #FFB020;
+      --accent-zig: #FFB020;
+      --highlight: #FFB020;
+      --accent-soft: rgba(255, 176, 32, 0.15);
+      --pane-shadow:
+        0 1px 0 0 rgba(255, 255, 255, 0.1) inset,
+        0 22px 54px -22px rgba(0, 0, 0, 0.8);
 
-        @media (prefers-color-scheme: light) {
-            :root {
-                --bg: #f8fafc;
-                --surface: #ffffff;
-                --border: #e2e8f0;
-                --text-main: #0f172a;
-                --text-muted: #64748b;
-                --accent-zig: #d97706;
-                --accent-rust: #dc2626;
-                --accent-go: #0891b2;
-                --highlight: #059669;
-            }
-        }
+      --c-zio: #FFB020;
+      --c-std: #D97706;
+      --c-rust: #F43F5E;
+      --c-fast: #38BDF8;
+      --c-go: #64748B;
+    }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA;
+      --bg-glow:
+        radial-gradient(ellipse 70% 36% at 50% 0%, rgba(245, 158, 11, 0.12), transparent 70%),
+        radial-gradient(ellipse 50% 35% at 88% 18%, rgba(14, 165, 233, 0.08), transparent 72%);
+      --header-scrolled: rgba(244, 246, 250, 0.88);
+      --surface: rgba(255, 255, 255, 0.86);
+      --surface-solid: #FFFFFF;
+      --surface-inset: #EEF2F7;
+      --surface-hover: rgba(15, 23, 42, 0.03);
+      --border: rgba(15, 23, 42, 0.1);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --text: #0B0F19;
+      --text-muted: #475569;
+      --accent: #EA580C;
+      --accent-text: #B45309;
+      --accent-zig: #B45309;
+      --highlight: #B45309;
+      --accent-soft: rgba(217, 119, 6, 0.13);
+      --pane-shadow:
+        0 1px 0 0 #FFFFFF inset,
+        0 18px 44px -20px rgba(15, 23, 42, 0.11);
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background-color: var(--bg);
-            color: var(--text-main);
-            padding: 2rem 1rem;
-            line-height: 1.6;
-        }
+      --c-zio: #EA580C;
+      --c-std: #F59E0B;
+      --c-rust: #E11D48;
+      --c-fast: #0284C7;
+      --c-go: #64748B;
+    }
 
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+    :root {
+      --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-        header {
-            margin-bottom: 2rem;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 1.5rem;
-        }
+      /* Exempt masthead H1 & brand wordmark */
+      --text-title: clamp(2.1rem, 3.8vw, 3.1rem);
+      --text-brand: 1.25rem;
 
-        h1 {
-            font-size: 2.25rem;
-            font-weight: 800;
-            letter-spacing: -0.025em;
-            margin-bottom: 0.5rem;
-        }
+      /* Strict 3-size body scale across the entire telemetry workspace */
+      --text-heading: clamp(1.3rem, 2vw, 1.55rem);
+      --text-body: 1rem;
+      --text-sm: 0.875rem;
 
-        .meta {
-            color: var(--text-muted);
-            font-size: 0.95rem;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1.5rem;
-        }
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --container: 1240px;
+    }
 
-        .meta span strong {
-            color: var(--text-main);
-        }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-        .chart-grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 2rem;
-            margin-bottom: 2rem;
-        }
+    html {
+      background-color: var(--bg);
+      -webkit-text-size-adjust: 100%;
+    }
 
-        @media (min-width: 900px) {
-            .chart-grid.two-col {
-                grid-template-columns: 1fr 1fr;
-            }
-        }
+    body {
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      line-height: 1.55;
+      background-color: var(--bg);
+      background-image: var(--bg-glow);
+      background-repeat: no-repeat;
+      color: var(--text);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
 
-        .chart-card {
-            background-color: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 1.5rem;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
 
-        .chart-card h2 {
-            font-size: 1.25rem;
-            font-weight: 600;
-            margin-bottom: 1rem;
-        }
+    code {
+      font-family: var(--font-mono);
+    }
 
-        .chart-container {
-            position: relative;
-            height: 380px;
-            width: 100%;
-        }
+    .container {
+      width: 100%;
+      max-width: var(--container);
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
 
-        .table-card {
-            background-color: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 1.5rem;
-            overflow-x: auto;
-            margin-bottom: 2rem;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        }
+    /* Single-line Navigation Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid transparent;
+      transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+    }
 
-        .table-card h2 {
-            font-size: 1.25rem;
-            font-weight: 600;
-            margin-bottom: 1rem;
-        }
+    .site-header.is-scrolled {
+      background-color: var(--header-scrolled);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom-color: var(--border);
+    }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.92rem;
-            text-align: left;
-        }
+    .nav-bar {
+      height: 4.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
 
-        th, td {
-            padding: 0.75rem 1rem;
-            border-bottom: 1px solid var(--border);
-            vertical-align: top;
-        }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: var(--text-brand);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      color: var(--text);
+      flex-shrink: 0;
+    }
 
-        th {
-            background-color: rgba(255, 255, 255, 0.03);
-            font-weight: 600;
-            color: var(--text-muted);
-            white-space: nowrap;
-        }
+    .brand svg {
+      width: 1.4rem;
+      height: 1.4rem;
+      color: var(--accent);
+    }
 
-        tbody tr:hover {
-            background-color: rgba(255, 255, 255, 0.02);
-        }
+    .nav-end {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
 
-        .badge {
-            display: inline-block;
-            padding: 0.2rem 0.5rem;
-            border-radius: 6px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            margin-bottom: 0.25rem;
-        }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      list-style: none;
+    }
 
-        .badge-zig { background: rgba(245, 158, 11, 0.15); color: var(--accent-zig); }
-        .badge-rust { background: rgba(239, 68, 68, 0.15); color: var(--accent-rust); }
-        .badge-go { background: rgba(6, 182, 212, 0.15); color: var(--accent-go); }
+    .nav-links a {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: color 160ms var(--ease-out);
+    }
 
-        .cell-main {
-            font-weight: 600;
-        }
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--text);
+    }
 
-        .cell-sub {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            margin-top: 2px;
-        }
+    .nav-links a.is-current {
+      color: var(--accent-text);
+      font-weight: 600;
+    }
 
-        footer {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.85rem;
-            padding-top: 2rem;
-            border-top: 1px solid var(--border);
-        }
-    </style>
+    .seg-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-muted);
+      padding: 0.28rem 0.68rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+    }
+
+    .seg-btn[aria-checked="true"],
+    .seg-btn[aria-selected="true"] {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    /* Direct Telemetry Masthead (Zero marketing banner) */
+    .masthead {
+      padding: 2.25rem 0 2rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .masthead-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .masthead h1 {
+      font-size: var(--text-title);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.035em;
+      color: var(--text);
+      margin-bottom: 0.55rem;
+    }
+
+    .masthead-desc {
+      font-size: var(--text-body);
+      color: var(--text-muted);
+      max-width: 64ch;
+    }
+
+    /* Specular Hardware Spec Grid */
+    .spec-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--pane-shadow);
+      overflow: hidden;
+    }
+
+    .spec-cell {
+      padding: 0.9rem 1.1rem;
+      min-width: 0;
+    }
+
+    .spec-cell + .spec-cell {
+      border-left: 1px solid var(--border);
+    }
+
+    .spec-key {
+      display: block;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      margin-bottom: 0.2rem;
+    }
+
+    .spec-val {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .spec-val a {
+      color: var(--accent-text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Filter & Scope Bar */
+    .workspace-controls {
+      padding: 1.35rem 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .series-toggle {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text);
+      cursor: pointer;
+      opacity: 1;
+      transition: opacity 160ms var(--ease-out);
+    }
+
+    .series-toggle[aria-pressed="false"] {
+      opacity: 0.36;
+      text-decoration: line-through;
+    }
+
+    .swatch {
+      width: 0.65rem;
+      height: 0.65rem;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* Telemetry Panels (Flat 1px dividers inside specular containers, zero nested cards) */
+    .panel {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--pane-shadow);
+      margin-bottom: 1.75rem;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 1.15rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .panel-head h2 {
+      font-size: var(--text-heading);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .panel-unit {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .panel-body {
+      padding: 1.35rem 1.5rem 1.5rem;
+    }
+
+    .chart-stage {
+      position: relative;
+      width: 100%;
+      height: 360px;
+    }
+
+    .chart-stage-tall {
+      height: 400px;
+    }
+
+    /* Split Panel: Two charts separated by a clean 1px vertical hairline */
+    .split-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--pane-shadow);
+      margin-bottom: 1.75rem;
+      overflow: hidden;
+    }
+
+    .split-pane {
+      min-width: 0;
+    }
+
+    .split-pane + .split-pane {
+      border-left: 1px solid var(--border);
+    }
+
+    /* Route-by-Route Data Matrix */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th,
+    td {
+      padding: 0.95rem 1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-inset);
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      transition: background-color 150ms var(--ease-out);
+    }
+
+    tbody tr:hover {
+      background-color: var(--surface-hover);
+    }
+
+    tbody tr.is-leader-row {
+      background: linear-gradient(90deg, var(--accent-soft), transparent 65%);
+    }
+
+    .runtime-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-family: var(--font-mono);
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .runtime-lang {
+      display: block;
+      padding-left: 1.25rem;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+    }
+
+    .cell-qps {
+      font-family: var(--font-mono);
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    tbody tr.is-leader-row .cell-qps {
+      color: var(--accent-text);
+    }
+
+    .cell-lat,
+    .cell-sys {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+      white-space: nowrap;
+    }
+
+    [data-focus="qps"] .cell-lat,
+    [data-focus="qps"] .cell-sys {
+      display: none;
+    }
+
+    [data-focus="latency"] .cell-qps,
+    [data-focus="latency"] .cell-sys {
+      display: none;
+    }
+
+    [data-focus="latency"] .cell-lat {
+      font-size: var(--text-body);
+      color: var(--text);
+      font-weight: 500;
+      margin-top: 0;
+    }
+
+    [data-focus="resources"] .cell-qps,
+    [data-focus="resources"] .cell-lat {
+      display: none;
+    }
+
+    [data-focus="resources"] .cell-sys {
+      font-size: var(--text-body);
+      color: var(--text);
+      font-weight: 500;
+      margin-top: 0;
+    }
+
+    /* Footer */
+    .report-footer {
+      padding: 2.5rem 0 3.5rem;
+      border-top: 1px solid var(--border);
+      margin-top: 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+      list-style: none;
+    }
+
+    .footer-links a:hover {
+      color: var(--text);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition-duration: 0ms !important;
+      }
+    }
+
+    @media (max-width: 1020px) {
+      .spec-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .spec-cell {
+        border-bottom: 1px solid var(--border);
+      }
+
+      .spec-cell:nth-child(odd) {
+        border-left: 0;
+      }
+
+      .spec-cell:last-child {
+        grid-column: 1 / -1;
+        border-bottom: 0;
+      }
+
+      .split-panel {
+        grid-template-columns: 1fr;
+      }
+
+      .split-pane + .split-pane {
+        border-left: 0;
+        border-top: 1px solid var(--border);
+      }
+    }
+
+    @media (max-width: 780px) {
+      .nav-bar {
+        height: auto;
+        padding: 0.75rem 0;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0.55rem 1rem;
+      }
+
+      .nav-end {
+        display: contents;
+      }
+
+      .nav-end .seg-group {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .nav-bar nav {
+        grid-column: 1 / -1;
+        grid-row: 2;
+      }
+
+      .nav-links {
+        gap: 1.1rem;
+        flex-wrap: wrap;
+      }
+
+      .spec-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .spec-cell + .spec-cell {
+        border-left: 0;
+      }
+
+      .spec-cell {
+        border-bottom: 1px solid var(--border);
+      }
+
+      .spec-cell:last-child {
+        border-bottom: 0;
+      }
+
+      .chart-stage,
+      .chart-stage-tall {
+        height: 300px;
+      }
+    }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>⚡ Lighting Benchmark Report</h1>
-            <div class="meta">
-                <span><strong>Date:</strong> {{DATE_STR}}</span>
-                <span><strong>OS:</strong> {{OS}}</span>
-                {{KERNEL_META}}
-                <span><strong>Commit:</strong> {{COMMIT}}</span>
-                <span><strong>CPU:</strong> {{CPU}} ({{CORES_DESC}})</span>
-                <span><strong>Concurrency:</strong> {{CONCURRENCY}} ({{THREADS}} threads, {{DURATION}} per test)</span>
-            </div>
-        </header>
-
-        <!-- Charts Grid 1: Throughput Across All Routes -->
-        <div class="chart-card" style="margin-bottom: 2rem;">
-            <h2>🚀 Throughput Across All Routes (QPS, Higher is Better)</h2>
-            <div class="chart-container" style="height: 420px;">
-                <canvas id="throughputChart"></canvas>
-            </div>
+  <header class="site-header" id="site-header">
+    <div class="container nav-bar">
+      <a href="../" class="brand" aria-label="Lighting home">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M13.5 1.5L3.5 13.5h7.2l-1.2 9 11-12h-7.2l1.2-9z"/>
+        </svg>
+        <span>Lighting</span>
+      </a>
+      <div class="nav-end">
+        <nav aria-label="Primary">
+          <ul class="nav-links">
+            <li><a href="../">Overview</a></li>
+            <li><a href="../docs/">Documentation</a></li>
+            <li><a href="../apidocs/index.html">API reference</a></li>
+            <li><a href="./latest.html" class="is-current">Benchmarks</a></li>
+            <li><a href="https://github.com/jiacai2050/lighting">GitHub</a></li>
+          </ul>
+        </nav>
+        <div class="seg-group" role="radiogroup" aria-label="Color theme">
+          <button type="button" class="seg-btn" role="radio" data-theme-opt="auto" aria-checked="true">Auto</button>
+          <button type="button" class="seg-btn" role="radio" data-theme-opt="light" aria-checked="false">Light</button>
+          <button type="button" class="seg-btn" role="radio" data-theme-opt="dark" aria-checked="false">Dark</button>
         </div>
+      </div>
+    </div>
+  </header>
 
-        <!-- Charts Grid 2: Latencies Across All Routes -->
-        <div class="chart-grid two-col">
-            <div class="chart-card">
-                <h2>⚡ P50 Latency Across All Routes (µs, Lower is Better)</h2>
-                <div class="chart-container">
-                    <canvas id="p50Chart"></canvas>
-                </div>
-            </div>
-            <div class="chart-card">
-                <h2>⏱️ P99 Tail Latency Across All Routes (µs, Lower is Better)</h2>
-                <div class="chart-container">
-                    <canvas id="p99Chart"></canvas>
-                </div>
-            </div>
+  <main class="container">
+    <section class="masthead">
+      <div class="masthead-top">
+        <div>
+          <h1>Comparative HTTP benchmark suite</h1>
+          <p class="masthead-desc">End-to-end HTTP/1.1 Keep-Alive evaluation comparing Lighting against peer HTTP server implementations under aligned timeout and core-pinning policies.</p>
         </div>
+      </div>
 
-        <!-- Charts Grid 3: System Resources Across All Routes -->
-        <div class="chart-grid two-col">
-            <div class="chart-card">
-                <h2>🖥️ CPU Utilization Across All Routes (% CPU, Lower is Better)</h2>
-                <div class="chart-container">
-                    <canvas id="cpuChart"></canvas>
-                </div>
-            </div>
-            <div class="chart-card">
-                <h2>💾 Peak Memory Usage Across All Routes (MB RSS, Lower is Better)</h2>
-                <div class="chart-container">
-                    <canvas id="memoryChart"></canvas>
-                </div>
-            </div>
+      <div class="spec-strip" aria-label="Test environment specifications">
+        <div class="spec-cell">
+          <span class="spec-key">Recorded</span>
+          <span class="spec-val">{{DATE_STR}}</span>
         </div>
-
-        <!-- Table View -->
-        <div class="table-card">
-            <h2>📊 Detailed Benchmark Data (All Routes)</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Framework / Language</th>
-                        <th>GET /ping</th>
-                        <th>GET /users/{id}</th>
-                        <th>POST /echo</th>
-                        <th>GET /files/*</th>
-                    </tr>
-                </thead>
-                <tbody>
-{{TABLE_BODY}}
-                </tbody>
-            </table>
+        <div class="spec-cell">
+          <span class="spec-key">Platform &amp; kernel</span>
+          <span class="spec-val">{{OS}}{{KERNEL_META}}</span>
         </div>
+        <div class="spec-cell">
+          <span class="spec-key">Processor</span>
+          <span class="spec-val">{{CPU}} ({{CORES_DESC}})</span>
+        </div>
+        <div class="spec-cell">
+          <span class="spec-key">Load profile</span>
+          <span class="spec-val">{{CONCURRENCY}} conns · {{THREADS}} threads · {{DURATION}}</span>
+        </div>
+        <div class="spec-cell">
+          <span class="spec-key">Source revision</span>
+          <span class="spec-val">{{COMMIT}}</span>
+        </div>
+      </div>
+    </section>
 
-        <footer>
-            Generated by Lighting Benchmark Suite • {{DATE_STR}}
-        </footer>
+    <div class="workspace-controls">
+      <div class="legend-row" id="legend-row" aria-label="Toggle runtime series"></div>
+
+      <div class="seg-group" role="tablist" aria-label="Runtime preset filter" id="preset-tabs">
+        <button type="button" class="seg-btn" role="tab" aria-selected="true" data-preset="all">All runtimes</button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-preset="fast">Sub-100µs contenders</button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-preset="stdlib">Zero-dep stdlib vs Go</button>
+      </div>
     </div>
 
-    <script>
-        const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const textColor = isDark ? '#94a3b8' : '#64748b';
-        const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Sustained request throughput across routes</h2>
+        <span class="panel-unit">Requests per second (higher is better)</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-stage chart-stage-tall">
+          <canvas id="throughputChart"></canvas>
+        </div>
+      </div>
+    </section>
 
-        Chart.defaults.color = textColor;
-        Chart.defaults.borderColor = gridColor;
+    <section class="split-panel">
+      <div class="split-pane">
+        <div class="panel-head">
+          <h2>Median response latency</h2>
+          <span class="panel-unit">P50 microseconds (lower is better)</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-stage">
+            <canvas id="p50Chart"></canvas>
+          </div>
+        </div>
+      </div>
 
-        // 1. Throughput Grouped Bar Chart
-        new Chart(document.getElementById('throughputChart'), {
-            type: 'bar',
-            data: {
-                labels: {{ROUTE_LABELS_JSON}},
-                datasets: {{THROUGHPUT_DATASETS_JSON}}
+      <div class="split-pane">
+        <div class="panel-head">
+          <h2>Tail latency under concurrency</h2>
+          <span class="panel-unit">P99 microseconds (lower is better)</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-stage">
+            <canvas id="p99Chart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="split-panel">
+      <div class="split-pane">
+        <div class="panel-head">
+          <h2>Core utilization under sustained load</h2>
+          <span class="panel-unit">Process CPU percentage (lower is better)</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-stage">
+            <canvas id="cpuChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="split-pane">
+        <div class="panel-head">
+          <h2>Peak resident memory footprint</h2>
+          <span class="panel-unit">Megabytes RSS (lower is better)</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-stage">
+            <canvas id="memoryChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="matrix-panel" data-focus="all">
+      <div class="panel-head">
+        <h2>Complete route-by-route telemetry</h2>
+        <div class="seg-group" role="tablist" aria-label="Table metric focus" id="focus-tabs">
+          <button type="button" class="seg-btn" role="tab" aria-selected="true" data-focus-opt="all">All dimensions</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-focus-opt="qps">Throughput</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-focus-opt="latency">Latency</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-focus-opt="resources">CPU &amp; RSS</button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Runtime</th>
+              <th>GET /ping</th>
+              <th>GET /users/{id}</th>
+              <th>POST /echo</th>
+              <th>GET /files/*</th>
+            </tr>
+          </thead>
+          <tbody>
+{{TABLE_BODY}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="report-footer">
+      <span>Generated by Lighting Benchmark Suite · {{DATE_STR}}</span>
+      <ul class="footer-links">
+        <li><a href="../">Overview</a></li>
+        <li><a href="../docs/bench.html">Methodology</a></li>
+        <li><a href="https://github.com/jiacai2050/lighting/tree/main/bench">Runner source</a></li>
+      </ul>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var header = document.getElementById('site-header');
+      function syncScroll() {
+        header.classList.toggle('is-scrolled', window.scrollY > 12);
+      }
+      window.addEventListener('scroll', syncScroll, { passive: true });
+      syncScroll();
+
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var routeLabels = {{ROUTE_LABELS_JSON}};
+      var targetList = {{TARGET_LIST_JSON}};
+      var fallbackColors = {{TARGET_COLORS_JSON}};
+
+      var rawDatasets = {
+        qps: {{THROUGHPUT_DATASETS_JSON}},
+        p50: {{P50_DATASETS_JSON}},
+        p99: {{P99_DATASETS_JSON}},
+        cpu: {{CPU_DATASETS_JSON}},
+        rss: {{MEMORY_DATASETS_JSON}}
+      };
+
+      function paletteFor(mode) {
+        if (mode === 'light') {
+          return {
+            byName: {
+              Zig_Lighting_zio: '#EA580C',
+              Zig_Lighting_std: '#F59E0B',
+              Go_net_http: '#64748B',
+              Go_fasthttp: '#0284C7',
+              Rust_actix_web: '#E11D48'
             },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => `${ctx.dataset.label}: ${Math.round(ctx.raw).toLocaleString()} req/s`
-                        }
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            callback: (val) => (val / 1000).toLocaleString() + 'k'
-                        },
-                        title: {
-                            display: true,
-                            text: 'Requests per Second (QPS)'
-                        }
-                    }
-                }
-            }
-        });
+            tick: '#475569',
+            grid: 'rgba(15, 23, 42, 0.075)',
+            tipBg: 'rgba(15, 23, 42, 0.94)',
+            tipBorder: 'rgba(255, 255, 255, 0.12)'
+          };
+        }
+        return {
+          byName: {
+            Zig_Lighting_zio: '#FFB020',
+            Zig_Lighting_std: '#D97706',
+            Go_net_http: '#64748B',
+            Go_fasthttp: '#38BDF8',
+            Rust_actix_web: '#F43F5E'
+          },
+          tick: '#94A3B8',
+          grid: 'rgba(255, 255, 255, 0.07)',
+          tipBg: 'rgba(9, 11, 18, 0.95)',
+          tipBorder: 'rgba(255, 255, 255, 0.14)'
+        };
+      }
 
-        // 2. P50 Latency Grouped Bar Chart
-        new Chart(document.getElementById('p50Chart'), {
-            type: 'bar',
-            data: {
-                labels: {{ROUTE_LABELS_JSON}},
-                datasets: {{P50_DATASETS_JSON}}
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => `${ctx.dataset.label}: ${ctx.raw.toLocaleString()} µs ${ctx.raw >= 1000 ? '(' + (ctx.raw / 1000).toFixed(2) + ' ms)' : ''}`
-                        }
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        title: {
-                            display: true,
-                            text: 'Microseconds (µs)'
-                        }
-                    }
-                }
-            }
-        });
+      function swatchCssVar(name, idx) {
+        var map = {
+          Zig_Lighting_zio: 'var(--c-zio)',
+          Zig_Lighting_std: 'var(--c-std)',
+          Rust_actix_web: 'var(--c-rust)',
+          Go_fasthttp: 'var(--c-fast)',
+          Go_net_http: 'var(--c-go)'
+        };
+        return map[name] || fallbackColors[idx] || 'var(--accent)';
+      }
 
-        // 3. P99 Tail Latency Grouped Bar Chart
-        new Chart(document.getElementById('p99Chart'), {
-            type: 'bar',
-            data: {
-                labels: {{ROUTE_LABELS_JSON}},
-                datasets: {{P99_DATASETS_JSON}}
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => `${ctx.dataset.label}: ${ctx.raw.toLocaleString()} µs ${ctx.raw >= 1000 ? '(' + (ctx.raw / 1000).toFixed(2) + ' ms)' : ''}`
-                        }
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        title: {
-                            display: true,
-                            text: 'Microseconds (µs)'
-                        }
-                    }
-                }
-            }
-        });
+      function seriesColor(pal, name, idx) {
+        return pal.byName[name] || fallbackColors[idx] || '#FFB020';
+      }
 
-        // 4. CPU Utilization Across All Routes (Grouped Bar Chart)
-        new Chart(document.getElementById('cpuChart'), {
-            type: 'bar',
-            data: {
-                labels: {{ROUTE_LABELS_JSON}},
-                datasets: {{CPU_DATASETS_JSON}}
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => `${ctx.dataset.label}: ${ctx.raw}% CPU`
-                        }
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        title: {
-                            display: true,
-                            text: 'CPU Usage (%)'
-                        }
-                    }
-                }
-            }
-        });
+      var visibility = targetList.map(function () { return true; });
+      var legendRow = document.getElementById('legend-row');
 
-        // 5. Peak RSS Memory Across All Routes (Grouped Bar Chart)
-        new Chart(document.getElementById('memoryChart'), {
-            type: 'bar',
-            data: {
-                labels: {{ROUTE_LABELS_JSON}},
-                datasets: {{MEMORY_DATASETS_JSON}}
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => `${ctx.dataset.label}: ${ctx.raw} MB`
-                        }
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        title: {
-                            display: true,
-                            text: 'Peak RSS (MB)'
-                        }
-                    }
-                }
-            }
+      targetList.forEach(function (name, idx) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'series-toggle';
+        btn.setAttribute('data-series', String(idx));
+        btn.setAttribute('aria-pressed', 'true');
+
+        var sw = document.createElement('span');
+        sw.className = 'swatch';
+        sw.style.background = swatchCssVar(name, idx);
+
+        var lbl = document.createElement('span');
+        lbl.textContent = name;
+
+        btn.appendChild(sw);
+        btn.appendChild(lbl);
+        legendRow.appendChild(btn);
+      });
+
+      var presetTabs = document.getElementById('preset-tabs');
+      if (targetList.indexOf('Go_net_http') === -1 || targetList.length <= 2) {
+        presetTabs.style.display = 'none';
+      }
+
+      var charts = [];
+
+      function buildDatasets(metric, pal) {
+        return rawDatasets[metric].map(function (ds, idx) {
+          return {
+            label: ds.label,
+            data: ds.data,
+            backgroundColor: seriesColor(pal, ds.label, idx),
+            borderRadius: 4,
+            borderSkipped: false,
+            hidden: !visibility[idx],
+            maxBarThickness: 32
+          };
         });
-    </script>
+      }
+
+      function makeChart(id, metric, yTickFmt, tipFmt) {
+        var pal = paletteFor(document.documentElement.getAttribute('data-theme') || 'dark');
+        var ctx = document.getElementById(id);
+        if (!ctx || typeof Chart === 'undefined') return null;
+
+        var instance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: routeLabels,
+            datasets: buildDatasets(metric, pal)
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: reducedMotion ? false : { duration: 220 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: pal.tipBg,
+                borderColor: pal.tipBorder,
+                borderWidth: 1,
+                padding: 11,
+                titleFont: { family: "'JetBrains Mono', monospace", size: 12, weight: '600' },
+                bodyFont: { family: "'JetBrains Mono', monospace", size: 12 },
+                callbacks: { label: tipFmt }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: {
+                  color: pal.tick,
+                  font: { family: "'JetBrains Mono', monospace", size: 12 }
+                }
+              },
+              y: {
+                beginAtZero: true,
+                border: { display: false },
+                grid: { color: pal.grid },
+                ticks: {
+                  color: pal.tick,
+                  font: { family: "'JetBrains Mono', monospace", size: 12 },
+                  callback: yTickFmt
+                }
+              }
+            }
+          }
+        });
+        charts.push({ instance: instance, metric: metric });
+        return instance;
+      }
+
+      makeChart(
+        'throughputChart',
+        'qps',
+        function (v) { return (v / 1000).toLocaleString() + 'k'; },
+        function (c) { return ' ' + c.dataset.label + ': ' + Math.round(c.raw).toLocaleString() + ' req/s'; }
+      );
+      makeChart(
+        'p50Chart',
+        'p50',
+        function (v) { return v + 'µs'; },
+        function (c) { return ' ' + c.dataset.label + ': ' + c.raw.toLocaleString() + ' µs'; }
+      );
+      makeChart(
+        'p99Chart',
+        'p99',
+        function (v) { return v >= 1000 ? (v / 1000).toFixed(1) + 'ms' : v + 'µs'; },
+        function (c) {
+          var ms = c.raw >= 1000 ? ' (' + (c.raw / 1000).toFixed(2) + ' ms)' : '';
+          return ' ' + c.dataset.label + ': ' + c.raw.toLocaleString() + ' µs' + ms;
+        }
+      );
+      makeChart(
+        'cpuChart',
+        'cpu',
+        function (v) { return v + '%'; },
+        function (c) { return ' ' + c.dataset.label + ': ' + c.raw + '% CPU'; }
+      );
+      makeChart(
+        'memoryChart',
+        'rss',
+        function (v) { return v + ' MB'; },
+        function (c) { return ' ' + c.dataset.label + ': ' + c.raw + ' MB'; }
+      );
+
+      function syncSeriesUI() {
+        document.querySelectorAll('.series-toggle').forEach(function (btn) {
+          var idx = parseInt(btn.getAttribute('data-series'), 10);
+          btn.setAttribute('aria-pressed', visibility[idx] ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-row-series]').forEach(function (row) {
+          var idx = parseInt(row.getAttribute('data-row-series'), 10);
+          row.style.display = visibility[idx] ? '' : 'none';
+        });
+        charts.forEach(function (entry) {
+          entry.instance.data.datasets.forEach(function (ds, idx) {
+            ds.hidden = !visibility[idx];
+          });
+          entry.instance.update();
+        });
+      }
+
+      document.querySelectorAll('.series-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.getAttribute('data-series'), 10);
+          visibility[idx] = !visibility[idx];
+          if (visibility.every(function (v) { return !v; })) visibility[idx] = true;
+          document.querySelectorAll('#preset-tabs .seg-btn').forEach(function (b) {
+            b.setAttribute('aria-selected', 'false');
+          });
+          syncSeriesUI();
+        });
+      });
+
+      document.querySelectorAll('#preset-tabs .seg-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-preset');
+          visibility = targetList.map(function (name) {
+            if (key === 'fast') return name !== 'Go_net_http';
+            if (key === 'stdlib') return name === 'Zig_Lighting_std' || name === 'Go_net_http';
+            return true;
+          });
+          if (visibility.every(function (v) { return !v; })) {
+            visibility = targetList.map(function () { return true; });
+          }
+          document.querySelectorAll('#preset-tabs .seg-btn').forEach(function (b) {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          syncSeriesUI();
+        });
+      });
+
+      /* Table Focus Switcher */
+      var matrixPanel = document.getElementById('matrix-panel');
+      document.querySelectorAll('#focus-tabs .seg-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          matrixPanel.setAttribute('data-focus', btn.getAttribute('data-focus-opt'));
+          document.querySelectorAll('#focus-tabs .seg-btn').forEach(function (b) {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+        });
+      });
+
+      /* Adaptive Theme Controller + Live Chart Re-theming */
+      var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      var themeBtns = document.querySelectorAll('[data-theme-opt]');
+
+      function rethemeCharts(mode) {
+        var pal = paletteFor(mode);
+        charts.forEach(function (entry) {
+          var inst = entry.instance;
+          inst.data.datasets.forEach(function (ds, idx) {
+            ds.backgroundColor = seriesColor(pal, ds.label, idx);
+          });
+          inst.options.scales.x.ticks.color = pal.tick;
+          inst.options.scales.y.ticks.color = pal.tick;
+          inst.options.scales.y.grid.color = pal.grid;
+          inst.options.plugins.tooltip.backgroundColor = pal.tipBg;
+          inst.options.plugins.tooltip.borderColor = pal.tipBorder;
+          inst.update('none');
+        });
+      }
+
+      function applyTheme(pref, persist) {
+        var resolved = pref === 'auto' ? ((!mql || mql.matches) ? 'dark' : 'light') : pref;
+        document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.setAttribute('data-theme-pref', pref);
+        themeBtns.forEach(function (b) {
+          b.setAttribute('aria-checked', b.getAttribute('data-theme-opt') === pref ? 'true' : 'false');
+        });
+        if (persist) {
+          try { localStorage.setItem('lighting-theme-pref', pref); } catch (e) {}
+        }
+        rethemeCharts(resolved);
+      }
+
+      applyTheme(document.documentElement.getAttribute('data-theme-pref') || 'auto', false);
+
+      themeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyTheme(btn.getAttribute('data-theme-opt'), true);
+        });
+      });
+
+      if (mql && mql.addEventListener) {
+        mql.addEventListener('change', function () {
+          if ((document.documentElement.getAttribute('data-theme-pref') || 'auto') === 'auto') {
+            applyTheme('auto', false);
+          }
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

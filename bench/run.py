@@ -813,35 +813,55 @@ def generate_html_report(results_map, target_list, specs, date_str):
 
     def format_html_cell(r):
         return (
-            f'<div class="cell-main">{r["qps"]} req/s</div>'
-            f'<div class="cell-sub">P50: {r["p50"]} · P99: {r["p99"]}</div>'
-            f'<div class="cell-sub">CPU: {r["cpu"]} · RSS: {r["rss"]}</div>'
+            f'<div class="cell-qps">{r["qps"]} req/s</div>'
+            f'<div class="cell-lat">P50 {r["p50"]} · P99 {r["p99"]}</div>'
+            f'<div class="cell-sys">CPU {r["cpu"]} · RSS {r["rss"]}</div>'
         )
+
+    swatch_vars = {
+        "Zig_Lighting_zio": "var(--c-zio)",
+        "Zig_Lighting_std": "var(--c-std)",
+        "Rust_actix_web": "var(--c-rust)",
+        "Go_fasthttp": "var(--c-fast)",
+        "Go_net_http": "var(--c-go)",
+    }
+    runtime_notes = {
+        "Zig_Lighting_zio": "Zig 0.17 · zio fiber loop",
+        "Zig_Lighting_std": "Zig 0.17 · std.Io runtime",
+        "Rust_actix_web": "Rust · Tokio multi-thread",
+        "Go_fasthttp": "Go · worker pool HTTP",
+        "Go_net_http": "Go · standard library",
+    }
 
     # Table rows
     table_rows_html = []
-    for t in target_list:
+    for i, t in enumerate(target_list):
         d = results_map[t]
-        badge_cls = "badge-zig" if "Zig" in t else ("badge-rust" if "Rust" in t else "badge-go")
-        badge_name = "Zig" if "Zig" in t else ("Rust" if "Rust" in t else "Go")
-        row_html = f"""                    <tr>
-                        <td><span class="badge {badge_cls}">{badge_name}</span><br><strong>{t}</strong></td>
-                        <td>{format_html_cell(d['ping'])}</td>
-                        <td>{format_html_cell(d['user'])}</td>
-                        <td>{format_html_cell(d['echo'])}</td>
-                        <td>{format_html_cell(d['files'])}</td>
-                    </tr>"""
+        sw = swatch_vars.get(t, target_colors[i])
+        fallback_note = "Zig runtime" if "Zig" in t else ("Rust runtime" if "Rust" in t else "Go runtime")
+        note = runtime_notes.get(t, fallback_note)
+        row_cls = ' class="is-leader-row"' if i == 0 else ""
+        row_html = f"""            <tr{row_cls} data-row-series="{i}">
+              <td>
+                <span class="runtime-cell"><span class="swatch" style="background: {sw}"></span>{t}</span>
+                <span class="runtime-lang">{note}</span>
+              </td>
+              <td>{format_html_cell(d['ping'])}</td>
+              <td>{format_html_cell(d['user'])}</td>
+              <td>{format_html_cell(d['echo'])}</td>
+              <td>{format_html_cell(d['files'])}</td>
+            </tr>"""
         table_rows_html.append(row_html)
     table_body = "\n".join(table_rows_html)
 
-    kernel_meta = f"<span><strong>Kernel:</strong> {specs['kernel']}</span>" if specs.get("kernel") else ""
+    kernel_meta = f" · {specs['kernel']}" if specs.get("kernel") else ""
 
     git_info = specs.get("git", {})
     if git_info.get("url"):
-        dirty_badge = ' <span style="color: var(--accent-zig); font-size: 0.85em;">(dirty)</span>' if git_info.get("dirty") else ""
-        commit_html = f'<a href="{git_info["url"]}" target="_blank" rel="noopener noreferrer" style="color: var(--highlight); text-decoration: none;"><code>{git_info["short"]}</code></a>{dirty_badge}'
+        dirty_badge = ' <span style="color: var(--accent-text); font-size: 0.85em;">(dirty)</span>' if git_info.get("dirty") else ""
+        commit_html = f'<a href="{git_info["url"]}" target="_blank" rel="noopener noreferrer">{git_info["short"]}</a>{dirty_badge}'
     else:
-        commit_html = f'<code>{specs["commit"]}</code>'
+        commit_html = f'{specs["commit"]}'
 
     template_path = os.path.join(SCRIPT_DIR, "template.html")
     if not os.path.exists(template_path):

@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lighting | Bare-Metal HTTP Framework for Zig</title>
+  <meta name="description" content="Zero-dependency Zig 0.17 web framework delivering 741.5k req/s with Go net/http ergonomics, structured fiber concurrency, and bounded per-request arenas.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      var pref = 'auto';
+      try {
+        var stored = localStorage.getItem('lighting-theme-pref');
+        if (stored === 'light' || stored === 'dark' || stored === 'auto') pref = stored;
+      } catch (e) {}
+      var sysDark = !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var resolved = pref === 'auto' ? (sysDark ? 'dark' : 'light') : pref;
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.setAttribute('data-theme-pref', pref);
+    })();
+  </script>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #05060A;
+      --bg-stage: #090B12;
+      --header-scrolled: rgba(5, 6, 10, 0.84);
+      --surface: rgba(14, 18, 28, 0.76);
+      --surface-solid: #0E121C;
+      --surface-inset: rgba(5, 6, 10, 0.62);
+      --surface-bar: rgba(255, 255, 255, 0.028);
+      --surface-hover: rgba(255, 255, 255, 0.03);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-glow: rgba(255, 176, 32, 0.42);
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+      --code-fg: #E2E8F0;
+
+      --accent: #FFB020;
+      --accent-text: #FFB020;
+      --accent-soft: rgba(255, 176, 32, 0.16);
+      --cyan-text: #38BDF8;
+      --mint-text: #34D399;
+
+      --kw: #FFB020;
+      --str: #34D399;
+      --fn: #38BDF8;
+      --cmt: #64748B;
+
+      --hero-title-grad: linear-gradient(180deg, #FFFFFF 18%, #FFE2A8 68%, #FFB020 100%);
+      --hero-title-shadow: 0 0 60px rgba(255, 176, 32, 0.18);
+      --hero-vignette:
+        radial-gradient(ellipse 75% 55% at 50% 18%, rgba(255, 176, 32, 0.14), transparent 68%),
+        radial-gradient(ellipse 55% 45% at 75% 65%, rgba(56, 189, 248, 0.09), transparent 70%),
+        linear-gradient(to bottom, rgba(5, 6, 10, 0.12) 0%, rgba(5, 6, 10, 0.54) 62%, #05060A 100%);
+      --stage-alt-bg:
+        radial-gradient(ellipse 65% 50% at 15% 50%, rgba(56, 189, 248, 0.055), transparent 70%),
+        radial-gradient(ellipse 60% 50% at 85% 30%, rgba(255, 176, 32, 0.06), transparent 70%),
+        #090B12;
+
+      --console-shadow:
+        0 1px 0 0 rgba(255, 255, 255, 0.14) inset,
+        0 32px 80px -20px rgba(0, 0, 0, 0.85),
+        0 0 80px -24px rgba(255, 176, 32, 0.16);
+      --pane-shadow:
+        0 1px 0 0 rgba(255, 255, 255, 0.1) inset,
+        0 24px 60px -20px rgba(0, 0, 0, 0.8);
+
+      --cta-bg: linear-gradient(135deg, #FFB020 0%, #FF7A00 100%);
+      --cta-fg: #05060A;
+      --cta-shadow: 0 0 0 1px rgba(255, 210, 120, 0.45) inset, 0 12px 36px -6px rgba(255, 138, 0, 0.48);
+      --cta-shadow-hover: 0 0 0 1px rgba(255, 230, 170, 0.7) inset, 0 18px 44px -6px rgba(255, 138, 0, 0.65);
+
+      --tube-bg: rgba(255, 255, 255, 0.03);
+      --lane-leader: linear-gradient(90deg, rgba(255, 122, 0, 0.35) 0%, rgba(255, 176, 32, 0.92) 100%);
+      --lane-rust: linear-gradient(90deg, rgba(56, 189, 248, 0.18) 0%, rgba(56, 189, 248, 0.62) 100%);
+      --lane-std: linear-gradient(90deg, rgba(255, 176, 32, 0.14) 0%, rgba(255, 176, 32, 0.48) 100%);
+      --lane-go: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 0%, rgba(148, 163, 184, 0.42) 100%);
+      --shimmer: rgba(255, 255, 255, 0.38);
+
+      --node-stroke: rgba(255, 255, 255, 0.15);
+      --node-fill: rgba(255, 255, 255, 0.025);
+      --node-active-stroke: rgba(255, 176, 32, 0.9);
+      --node-active-fill: rgba(255, 176, 32, 0.11);
+      --connector-stroke: rgba(255, 255, 255, 0.28);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA;
+      --bg-stage: #EAEFF6;
+      --header-scrolled: rgba(244, 246, 250, 0.86);
+      --surface: rgba(255, 255, 255, 0.84);
+      --surface-solid: #FFFFFF;
+      --surface-inset: #F1F5F9;
+      --surface-bar: rgba(15, 23, 42, 0.03);
+      --surface-hover: rgba(15, 23, 42, 0.035);
+      --border: rgba(15, 23, 42, 0.11);
+      --border-glow: rgba(217, 119, 6, 0.45);
+      --text: #0B0F19;
+      --text-muted: #475569;
+      --code-fg: #0F172A;
+
+      --accent: #EA580C;
+      --accent-text: #B45309;
+      --accent-soft: rgba(217, 119, 6, 0.13);
+      --cyan-text: #0369A1;
+      --mint-text: #047857;
+
+      --kw: #B45309;
+      --str: #047857;
+      --fn: #0369A1;
+      --cmt: #64748B;
+
+      --hero-title-grad: linear-gradient(180deg, #090D16 18%, #1E293B 62%, #B45309 100%);
+      --hero-title-shadow: 0 12px 40px rgba(217, 119, 6, 0.12);
+      --hero-vignette:
+        radial-gradient(ellipse 75% 55% at 50% 16%, rgba(245, 158, 11, 0.16), transparent 68%),
+        radial-gradient(ellipse 55% 45% at 78% 62%, rgba(14, 165, 233, 0.11), transparent 70%),
+        linear-gradient(to bottom, rgba(244, 246, 250, 0.1) 0%, rgba(244, 246, 250, 0.58) 64%, #F4F6FA 100%);
+      --stage-alt-bg:
+        radial-gradient(ellipse 65% 50% at 15% 50%, rgba(14, 165, 233, 0.07), transparent 70%),
+        radial-gradient(ellipse 60% 50% at 85% 30%, rgba(245, 158, 11, 0.08), transparent 70%),
+        #EAEFF6;
+
+      --console-shadow:
+        0 1px 0 0 #FFFFFF inset,
+        0 28px 70px -20px rgba(15, 23, 42, 0.14),
+        0 0 60px -24px rgba(217, 119, 6, 0.15);
+      --pane-shadow:
+        0 1px 0 0 #FFFFFF inset,
+        0 20px 50px -20px rgba(15, 23, 42, 0.12);
+
+      --cta-bg: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+      --cta-fg: #FFFFFF;
+      --cta-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18) inset, 0 12px 30px -8px rgba(15, 23, 42, 0.35);
+      --cta-shadow-hover: 0 0 0 1px rgba(245, 158, 11, 0.55) inset, 0 16px 38px -8px rgba(15, 23, 42, 0.48);
+
+      --tube-bg: rgba(15, 23, 42, 0.045);
+      --lane-leader: linear-gradient(90deg, rgba(234, 88, 12, 0.72) 0%, rgba(245, 158, 11, 0.96) 100%);
+      --lane-rust: linear-gradient(90deg, rgba(2, 132, 199, 0.42) 0%, rgba(14, 165, 233, 0.78) 100%);
+      --lane-std: linear-gradient(90deg, rgba(217, 119, 6, 0.32) 0%, rgba(245, 158, 11, 0.65) 100%);
+      --lane-go: linear-gradient(90deg, rgba(100, 116, 139, 0.28) 0%, rgba(100, 116, 139, 0.56) 100%);
+      --shimmer: rgba(255, 255, 255, 0.55);
+
+      --node-stroke: rgba(15, 23, 42, 0.16);
+      --node-fill: #F8FAFC;
+      --node-active-stroke: rgba(217, 119, 6, 0.85);
+      --node-active-fill: rgba(245, 158, 11, 0.11);
+      --connector-stroke: rgba(15, 23, 42, 0.28);
+    }
+
+    :root {
+      --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      /* Exempt scales: Hero H1 and Navbar Wordmark */
+      --text-hero: clamp(2.35rem, 7.2vw, 6.4rem);
+      --text-brand: 1.3rem;
+
+      /* Strict 3-size body discipline below hero */
+      --text-heading: clamp(2rem, 3.6vw, 3rem);
+      --text-body: 1.0625rem;
+      --text-sm: 0.875rem;
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --container: 1200px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg);
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      line-height: 1.6;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    code, pre {
+      font-family: var(--font-mono);
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container);
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    /* Fixed Header: borderless at y=0, specular glass once scrolled */
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 60;
+      border-bottom: 1px solid transparent;
+      transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out);
+    }
+
+    .site-header.is-scrolled {
+      background-color: var(--header-scrolled);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom-color: var(--border);
+    }
+
+    .nav-bar {
+      height: 4.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: var(--text-brand);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 1.5rem;
+      height: 1.5rem;
+      color: var(--accent);
+      filter: drop-shadow(0 0 10px rgba(255, 176, 32, 0.45));
+    }
+
+    .nav-end {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.65rem;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: color 160ms var(--ease-out);
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--text);
+    }
+
+    .theme-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .theme-opt {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-muted);
+      padding: 0.24rem 0.6rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .theme-opt:hover {
+      color: var(--text);
+    }
+
+    .theme-opt[aria-checked="true"] {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    /* Living-Canvas Opening Stage (bleeds to y=0) */
+    .hero {
+      position: relative;
+      min-height: min(100dvh, 1020px);
+      padding-top: 7.25rem;
+      padding-bottom: 4.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #fiber-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .hero-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: var(--hero-vignette);
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .hero-head {
+      max-width: 1020px;
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    .hero h1 {
+      font-size: var(--text-hero);
+      font-weight: 700;
+      line-height: 0.94;
+      letter-spacing: -0.045em;
+      margin-bottom: 1.4rem;
+      background: var(--hero-title-grad);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: var(--hero-title-shadow);
+    }
+
+    .hero-sub {
+      max-width: 54ch;
+      margin: 0 auto 2rem;
+      font-size: var(--text-body);
+      color: var(--text-muted);
+    }
+
+    .hero-cta-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 3rem;
+    }
+
+    .cta-bolt {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.85rem 1.75rem;
+      border-radius: 8px;
+      background: var(--cta-bg);
+      color: var(--cta-fg);
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      box-shadow: var(--cta-shadow);
+      transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+    }
+
+    .cta-bolt:hover,
+    .cta-bolt:focus-visible {
+      transform: translateY(-2px);
+      box-shadow: var(--cta-shadow-hover);
+    }
+
+    .cta-bolt svg {
+      width: 1.15rem;
+      height: 1.15rem;
+      transition: transform 180ms var(--ease-out);
+    }
+
+    .cta-bolt:hover svg {
+      transform: translateX(4px);
+    }
+
+    /* Specular Workbench Console (flat 1px internal hairlines, zero nested card cages) */
+    .console-stage {
+      max-width: 1080px;
+      margin: 0 auto;
+      background: var(--surface);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--console-shadow);
+      overflow: hidden;
+    }
+
+    .console-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.7rem 1.15rem;
+      background: var(--surface-bar);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .seg-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 3px;
+    }
+
+    .seg-tab {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-muted);
+      padding: 0.38rem 0.85rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .seg-tab:hover {
+      color: var(--text);
+    }
+
+    .seg-tab[aria-selected="true"] {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    .console-meta {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .console-split {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+    }
+
+    .console-split > *,
+    .pipeline-grid > *,
+    .ergo-matrix > * {
+      min-width: 0;
+    }
+
+    .console-code {
+      padding: 1.35rem 1.5rem;
+      border-right: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .console-code pre {
+      font-size: var(--text-sm);
+      line-height: 1.68;
+      color: var(--code-fg);
+    }
+
+    .kw { color: var(--kw); font-weight: 500; }
+    .str { color: var(--str); }
+    .fn { color: var(--fn); }
+    .cmt { color: var(--cmt); }
+
+    .console-wire {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-inset);
+    }
+
+    .wire-bar {
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .wire-title {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .wire-body {
+      padding: 1.25rem;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      line-height: 1.65;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+      flex: 1;
+    }
+
+    .wire-body .req-line { color: var(--cyan-text); font-weight: 500; }
+    .wire-body .res-line { color: var(--mint-text); font-weight: 500; }
+    .wire-body .payload-line { color: var(--text); }
+
+    .wire-footer {
+      padding: 0.75rem 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--accent-text);
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    /* Section Architecture */
+    .stage {
+      position: relative;
+      padding: 6.5rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stage-alt {
+      background: var(--stage-alt-bg);
+    }
+
+    .stage h2 {
+      font-size: var(--text-heading);
+      font-weight: 700;
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      color: var(--text);
+      max-width: 24ch;
+      margin-bottom: 1rem;
+    }
+
+    .stage-desc {
+      font-size: var(--text-body);
+      color: var(--text-muted);
+      max-width: 62ch;
+      margin-bottom: 2.75rem;
+    }
+
+    /* Stage 2: Velocity Stream Benchmark Reactor */
+    .reactor-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 2.25rem;
+    }
+
+    .reactor-lanes {
+      border-top: 1px solid var(--border);
+      margin-bottom: 2.5rem;
+    }
+
+    .lane {
+      display: grid;
+      grid-template-columns: 230px 1fr 200px;
+      align-items: center;
+      gap: 1.5rem;
+      padding: 1.35rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .lane-label {
+      font-size: var(--text-body);
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .lane.is-leader .lane-label {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .lane-tube {
+      position: relative;
+      height: 2.25rem;
+      background: var(--tube-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .lane-bar {
+      position: relative;
+      height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(var(--ratio, 0.5));
+      transition: transform 240ms var(--ease-out);
+      overflow: hidden;
+    }
+
+    .lane.is-leader .lane-bar {
+      background: var(--lane-leader);
+    }
+
+    .lane.is-rust .lane-bar {
+      background: var(--lane-rust);
+    }
+
+    .lane.is-std .lane-bar {
+      background: var(--lane-std);
+    }
+
+    .lane.is-go .lane-bar {
+      background: var(--lane-go);
+    }
+
+    @keyframes streamPulse {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(220%); }
+    }
+
+    .lane-bar::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 38%;
+      background: linear-gradient(90deg, transparent, var(--shimmer), transparent);
+      animation: streamPulse var(--speed, 1.4s) linear infinite;
+    }
+
+    .lane-readout {
+      font-family: var(--font-mono);
+      font-size: var(--text-body);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      color: var(--text);
+    }
+
+    .lane.is-leader .lane-readout {
+      color: var(--accent-text);
+    }
+
+    .reactor-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+    }
+
+    .reactor-note {
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      max-width: 62ch;
+    }
+
+    /* Stage 3: Interactive Zero-Copy Buffer & Fiber Pipeline */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 3.5rem;
+      align-items: start;
+    }
+
+    .step-selector {
+      border-top: 1px solid var(--border);
+    }
+
+    .step-item {
+      width: 100%;
+      text-align: left;
+      appearance: none;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      padding: 1.5rem 1rem;
+      cursor: pointer;
+      color: var(--text);
+      font-family: var(--font-sans);
+      transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+    }
+
+    .step-item:hover {
+      background-color: var(--surface-hover);
+    }
+
+    .step-item[aria-selected="true"] {
+      background: linear-gradient(90deg, var(--accent-soft), transparent 85%);
+      border-bottom-color: var(--border-glow);
+    }
+
+    .step-item h3 {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+      transition: color 160ms var(--ease-out);
+    }
+
+    .step-item[aria-selected="true"] h3 {
+      color: var(--accent-text);
+    }
+
+    .step-item p {
+      font-size: var(--text-body);
+      color: var(--text-muted);
+      max-width: 54ch;
+    }
+
+    .visualizer-pane {
+      position: sticky;
+      top: 6rem;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--pane-shadow);
+      overflow: hidden;
+    }
+
+    .vis-head {
+      padding: 0.9rem 1.35rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-bar);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .vis-head strong {
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    .vis-canvas-box {
+      padding: 1.75rem 1.5rem;
+    }
+
+    .byte-tape {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      line-height: 1.9;
+      padding: 1.15rem;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 1.5rem;
+      overflow-x: auto;
+      white-space: pre;
+      color: var(--code-fg);
+    }
+
+    .slice-hl {
+      padding: 0.15rem 0.35rem;
+      border-radius: 4px;
+      transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .slice-hl.is-active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      outline: 1px solid var(--border-glow);
+    }
+
+    .slice-cyan.is-active {
+      background: rgba(14, 165, 233, 0.16);
+      color: var(--cyan-text);
+      outline: 1px solid rgba(14, 165, 233, 0.48);
+    }
+
+    .vis-schematic {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .svg-node {
+      stroke: var(--node-stroke);
+      stroke-width: 1.2;
+      fill: var(--node-fill);
+      transition: stroke 180ms var(--ease-out), fill 180ms var(--ease-out);
+    }
+
+    .svg-node.is-active {
+      stroke: var(--node-active-stroke);
+      stroke-width: 1.8;
+      fill: var(--node-active-fill);
+    }
+
+    .svg-title { fill: var(--text); }
+    .svg-muted { fill: var(--text-muted); }
+    .svg-amber { fill: var(--accent-text); }
+    .svg-cyan { fill: var(--cyan-text); }
+    .svg-mint { fill: var(--mint-text); }
+    .svg-connector { stroke: var(--connector-stroke); }
+
+    .vis-detail {
+      padding: 1rem 1.35rem;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    /* Stage 4: Linked Go <-> Zig Ergonomics Matrix */
+    .ergo-toolbar {
+      margin-bottom: 1.5rem;
+    }
+
+    .ergo-matrix {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 2.5rem;
+      box-shadow: var(--pane-shadow);
+    }
+
+    .ergo-col + .ergo-col {
+      border-left: 1px solid var(--border);
+    }
+
+    .ergo-head {
+      padding: 0.85rem 1.35rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-bar);
+      display: flex;
+      justify-content: space-between;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .ergo-head span:last-child {
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .ergo-code {
+      padding: 1.25rem 0;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      line-height: 1.75;
+      color: var(--code-fg);
+      overflow-x: auto;
+    }
+
+    .code-line {
+      display: block;
+      padding: 0 1.5rem;
+      border-left: 2px solid transparent;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+    }
+
+    .code-line.is-lit {
+      background: var(--accent-soft);
+      border-left-color: var(--accent);
+    }
+
+    /* Stage 5: Production Cookbook Launchpad */
+    .cookbook-table {
+      border-top: 1px solid var(--border);
+      margin-bottom: 2.75rem;
+    }
+
+    .cookbook-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: 230px 1fr auto;
+      align-items: baseline;
+      gap: 2rem;
+      padding: 1.6rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 180ms var(--ease-out), padding-left 180ms var(--ease-out);
+    }
+
+    .cookbook-row:hover,
+    .cookbook-row:focus-visible {
+      background: linear-gradient(90deg, var(--accent-soft), transparent 75%);
+      padding-left: 1.35rem;
+    }
+
+    .cookbook-cmd {
+      font-family: var(--font-mono);
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .cookbook-summary {
+      font-size: var(--text-body);
+      color: var(--text-muted);
+      max-width: 62ch;
+    }
+
+    .cookbook-jump {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--accent-text);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    /* Footer */
+    .site-footer {
+      padding: 3.25rem 0;
+      background: var(--bg);
+    }
+
+    .footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+    }
+
+    .footer-meta {
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .footer-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.75rem;
+      list-style: none;
+    }
+
+    .footer-nav a {
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      transition: color 160ms var(--ease-out);
+    }
+
+    .footer-nav a:hover {
+      color: var(--text);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      *, *::before, *::after {
+        animation: none !important;
+        transition-duration: 0ms !important;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .console-split,
+      .pipeline-grid,
+      .ergo-matrix {
+        grid-template-columns: 1fr;
+      }
+
+      .console-code {
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .ergo-col + .ergo-col {
+        border-left: 0;
+        border-top: 1px solid var(--border);
+      }
+
+      .visualizer-pane {
+        position: static;
+      }
+
+      .lane {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+
+      .lane-readout {
+        text-align: left;
+      }
+
+      .cookbook-row {
+        grid-template-columns: 1fr;
+        gap: 0.45rem;
+      }
+    }
+
+    @media (max-width: 780px) {
+      .nav-bar {
+        height: auto;
+        padding: 0.75rem 0;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0.55rem 1rem;
+      }
+
+      .nav-end {
+        display: contents;
+      }
+
+      .theme-group {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .nav-bar nav {
+        grid-column: 1 / -1;
+        grid-row: 2;
+      }
+
+      .nav-links {
+        gap: 1.15rem;
+        flex-wrap: wrap;
+      }
+
+      .hero {
+        min-height: auto;
+        padding-top: 7.75rem;
+        padding-bottom: 3.5rem;
+      }
+
+      .stage {
+        padding: 4.25rem 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container nav-bar">
+      <a href="./" class="brand" aria-label="Lighting home">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M13.5 1.5L3.5 13.5h7.2l-1.2 9 11-12h-7.2l1.2-9z"/>
+        </svg>
+        <span>Lighting</span>
+      </a>
+      <div class="nav-end">
+        <nav aria-label="Primary">
+          <ul class="nav-links">
+            <li><a href="./docs/">Documentation</a></li>
+            <li><a href="./apidocs/index.html">API reference</a></li>
+            <li><a href="./bench/latest.html">Benchmarks</a></li>
+            <li><a href="https://github.com/jiacai2050/lighting">GitHub</a></li>
+          </ul>
+        </nav>
+        <div class="theme-group" role="radiogroup" aria-label="Color theme">
+          <button type="button" class="theme-opt" role="radio" data-theme-opt="auto" aria-checked="true">Auto</button>
+          <button type="button" class="theme-opt" role="radio" data-theme-opt="light" aria-checked="false">Light</button>
+          <button type="button" class="theme-opt" role="radio" data-theme-opt="dark" aria-checked="false">Dark</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="hero-stage">
+      <canvas id="fiber-canvas" aria-hidden="true"></canvas>
+      <div class="hero-vignette" aria-hidden="true"></div>
+
+      <div class="container hero-inner">
+        <div class="hero-head">
+          <h1>Sub-millisecond HTTP forged in pure Zig.</h1>
+          <p class="hero-sub">Zero external dependencies, Go net/http ergonomics, structured std.Io fiber concurrency, and deterministic per-request arenas.</p>
+          <div class="hero-cta-wrap">
+            <a href="./docs/" class="cta-bolt">
+              <span>Enter documentation</span>
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 10h12M11 5l5 5-5 5"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="console-stage" aria-label="Interactive Zig protocol console">
+          <div class="console-top">
+            <div class="seg-tabs" role="tablist" aria-label="Protocol capabilities">
+              <button type="button" class="seg-tab" role="tab" aria-selected="true" data-mode="routing">Routing &amp; middleware</button>
+              <button type="button" class="seg-tab" role="tab" aria-selected="false" data-mode="state">Typed state bind</button>
+              <button type="button" class="seg-tab" role="tab" aria-selected="false" data-mode="ws">WebSocket frames</button>
+              <button type="button" class="seg-tab" role="tab" aria-selected="false" data-mode="range">Range streaming</button>
+            </div>
+            <span class="console-meta" id="console-file">examples/hello/main.zig</span>
+          </div>
+
+          <div class="console-split">
+            <div class="console-code">
+              <pre><code id="console-code"></code></pre>
+            </div>
+            <div class="console-wire">
+              <div class="wire-bar">
+                <span class="wire-title">Live wire trace</span>
+                <div class="seg-tabs" role="tablist" aria-label="Sample HTTP requests" id="wire-probes"></div>
+              </div>
+              <div class="wire-body" id="wire-body"></div>
+              <div class="wire-footer">
+                <span id="wire-stat-left">741.5k req/s peak</span>
+                <span id="wire-stat-right">0 heap copies on parse</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stage stage-alt" id="benchmarks">
+      <div class="container">
+        <h2>Saturate performance cores without tail-latency spikes.</h2>
+        <p class="stage-desc">Automated Keep-Alive benchmarks across 50 concurrent connections with aligned 5-second header deadlines and hardware core pinning. Select any route or telemetry dimension to inspect real throughput, tail latency, and memory footprint.</p>
+
+        <div class="reactor-toolbar">
+          <div class="seg-tabs" role="tablist" aria-label="Route workload" id="route-tabs">
+            <button type="button" class="seg-tab" role="tab" aria-selected="true" data-route="ping">GET /ping</button>
+            <button type="button" class="seg-tab" role="tab" aria-selected="false" data-route="users">GET /users/{id}</button>
+            <button type="button" class="seg-tab" role="tab" aria-selected="false" data-route="echo">POST /echo</button>
+            <button type="button" class="seg-tab" role="tab" aria-selected="false" data-route="files">GET /files/*</button>
+          </div>
+
+          <div class="seg-tabs" role="tablist" aria-label="Telemetry metric" id="metric-tabs">
+            <button type="button" class="seg-tab" role="tab" aria-selected="true" data-metric="qps">Throughput</button>
+            <button type="button" class="seg-tab" role="tab" aria-selected="false" data-metric="p99">P99 tail latency</button>
+            <button type="button" class="seg-tab" role="tab" aria-selected="false" data-metric="rss">Peak memory</button>
+          </div>
+        </div>
+
+        <div class="reactor-lanes" id="reactor-lanes">
+          <div class="lane is-leader" data-impl="zio">
+            <div class="lane-label">Zig (Lighting + zio)</div>
+            <div class="lane-tube"><div class="lane-bar" style="--ratio: 1; --speed: 1.05s"></div></div>
+            <div class="lane-readout">741.5k req/s</div>
+          </div>
+          <div class="lane is-rust" data-impl="rust">
+            <div class="lane-label">Rust (actix-web)</div>
+            <div class="lane-tube"><div class="lane-bar" style="--ratio: 0.815; --speed: 1.35s"></div></div>
+            <div class="lane-readout">604.1k req/s</div>
+          </div>
+          <div class="lane is-std" data-impl="std">
+            <div class="lane-label">Zig (Lighting + std.Io)</div>
+            <div class="lane-tube"><div class="lane-bar" style="--ratio: 0.677; --speed: 1.6s"></div></div>
+            <div class="lane-readout">501.7k req/s</div>
+          </div>
+          <div class="lane is-go" data-impl="go">
+            <div class="lane-label">Go (net/http)</div>
+            <div class="lane-tube"><div class="lane-bar" style="--ratio: 0.483; --speed: 2.2s"></div></div>
+            <div class="lane-readout">357.8k req/s</div>
+          </div>
+        </div>
+
+        <div class="reactor-foot">
+          <p class="reactor-note">Pinned on Intel Core Ultra 5 125H (server on P-cores 0..7, wrk load generator on E-cores 8..11) on Debian GNU/Linux 13.</p>
+          <a href="./bench/latest.html" class="cta-bolt">
+            <span>Open interactive chart suite</span>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 10h12M11 5l5 5-5 5"></path>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="container pipeline-grid">
+        <div>
+          <h2>Inspect every byte from socket accept to arena reset.</h2>
+          <p class="stage-desc">Lighting skips std.http.Server and builds its own state machine from first principles. Select any stage below to trace how raw TCP bytes move through a connection fiber without heap churn.</p>
+
+          <div class="step-selector" role="tablist" aria-label="Request lifecycle stages">
+            <button type="button" class="step-item" role="tab" aria-selected="true" data-stage="0">
+              <h3>Structured fiber dispatch</h3>
+              <p>Accepted sockets enter std.Io.Group as lightweight fibers. Idle Keep-Alive connections sleep in the kernel with 0.0% CPU overhead.</p>
+            </button>
+            <button type="button" class="step-item" role="tab" aria-selected="false" data-stage="1">
+              <h3>Zero-copy ring buffer slicing</h3>
+              <p>Method tokens, URI paths, query strings, and header fields are borrowed slices pointing straight into the connection buffer.</p>
+            </button>
+            <button type="button" class="step-item" role="tab" aria-selected="false" data-stage="2">
+              <h3>Decision-tree pattern routing</h3>
+              <p>ServeMux resolves method constraints, exact literals, single-segment wildcards, and multi-segment tails without regex backtracking.</p>
+            </button>
+            <button type="button" class="step-item" role="tab" aria-selected="false" data-stage="3">
+              <h3>Bounded Keep-Alive arena reset</h3>
+              <p>Handler scratch allocations vanish in O(1) at response flush while retaining up to 64 KB per active socket for the next turn.</p>
+            </button>
+          </div>
+        </div>
+
+        <div class="visualizer-pane">
+          <div class="vis-head">
+            <span>Socket buffer inspector</span>
+            <strong id="vis-stage-title">Stage: Fiber accept &amp; deadline arm</strong>
+          </div>
+
+          <div class="vis-canvas-box">
+            <div class="byte-tape" aria-label="Raw HTTP wire buffer"><span class="slice-hl" id="tok-method">GET</span> <span class="slice-hl slice-cyan" id="tok-path">/users/42</span> <span class="slice-hl" id="tok-proto">HTTP/1.1\r\n</span>
+<span class="slice-hl" id="tok-host">Host: api.local\r\n</span><span class="slice-hl slice-cyan" id="tok-ka">Connection: keep-alive\r\n\r\n</span></div>
+
+            <svg class="vis-schematic" viewBox="0 0 500 250" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Memory and fiber schematic">
+              <rect id="node-0" class="svg-node is-active" x="16" y="20" width="218" height="84" rx="8"/>
+              <text x="32" y="50" class="svg-title" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600">std.Io.Group fiber</text>
+              <text x="32" y="73" class="svg-muted" font-family="JetBrains Mono, monospace" font-size="11.5">read_header_timeout: 5s</text>
+              <text x="32" y="91" class="svg-amber" font-family="JetBrains Mono, monospace" font-size="11.5">idle_timeout: 120s</text>
+
+              <rect id="node-1" class="svg-node" x="266" y="20" width="218" height="84" rx="8"/>
+              <text x="282" y="50" class="svg-title" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600">Zero-copy parser</text>
+              <text x="282" y="73" class="svg-muted" font-family="JetBrains Mono, monospace" font-size="11.5">req.method = buf[0..3]</text>
+              <text x="282" y="91" class="svg-cyan" font-family="JetBrains Mono, monospace" font-size="11.5">req.path = buf[4..13]</text>
+
+              <rect id="node-2" class="svg-node" x="266" y="142" width="218" height="84" rx="8"/>
+              <text x="282" y="172" class="svg-title" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600">ServeMux tree</text>
+              <text x="282" y="195" class="svg-muted" font-family="JetBrains Mono, monospace" font-size="11.5">pattern: "GET /users/{id}"</text>
+              <text x="282" y="213" class="svg-mint" font-family="JetBrains Mono, monospace" font-size="11.5">id -&gt; buf[11..13] ("42")</text>
+
+              <rect id="node-3" class="svg-node" x="16" y="142" width="218" height="84" rx="8"/>
+              <text x="32" y="172" class="svg-title" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600">Connection arena</text>
+              <text x="32" y="195" class="svg-muted" font-family="JetBrains Mono, monospace" font-size="11.5">retain_limit: 64 KB</text>
+              <text x="32" y="213" class="svg-amber" font-family="JetBrains Mono, monospace" font-size="11.5">peak RSS: 6.8 MB @ 50c</text>
+
+              <path d="M234 62 H266" class="svg-connector" stroke-width="1.5"/>
+              <path d="M375 104 V142" class="svg-connector" stroke-width="1.5"/>
+              <path d="M266 184 H234" class="svg-connector" stroke-width="1.5"/>
+              <path d="M125 142 V104" class="svg-connector" stroke-width="1.5"/>
+            </svg>
+          </div>
+
+          <div class="vis-detail" id="vis-detail">
+            Invariant: Slowloris headers exceeding 5 seconds abort cleanly before entering user handlers.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stage stage-alt">
+      <div class="container">
+        <h2>Bring your Go net/http instincts straight to Zig.</h2>
+        <p class="stage-desc">Lighting preserves Go's handler composition model while adding explicit allocators, compile-time context binding, and deterministic error unions. Switch concepts below to highlight matching constructs.</p>
+
+        <div class="ergo-toolbar">
+          <div class="seg-tabs" role="tablist" aria-label="API concept mapping" id="ergo-tabs">
+            <button type="button" class="seg-tab" role="tab" aria-selected="true" data-ergo="mux">Router setup</button>
+            <button type="button" class="seg-tab" role="tab" aria-selected="false" data-ergo="param">Wildcard extraction</button>
+            <button type="button" class="seg-tab" role="tab" aria-selected="false" data-ergo="stream">Header &amp; body writer</button>
+          </div>
+        </div>
+
+        <div class="ergo-matrix">
+          <div class="ergo-col">
+            <div class="ergo-head">
+              <span>Go standard library</span>
+              <span>net/http</span>
+            </div>
+            <div class="ergo-code">
+              <span class="code-line is-lit" data-line="mux">mux := http.<span class="fn">NewServeMux</span>()</span>
+              <span class="code-line" data-line="none">&nbsp;</span>
+              <span class="code-line is-lit" data-line="mux">mux.<span class="fn">HandleFunc</span>(<span class="str">"GET /users/{id}"</span>, <span class="kw">func</span>(</span>
+              <span class="code-line" data-line="none">    w http.ResponseWriter, r *http.Request,</span>
+              <span class="code-line" data-line="none">) {</span>
+              <span class="code-line" data-line="param">    id := r.<span class="fn">PathValue</span>(<span class="str">"id"</span>)</span>
+              <span class="code-line" data-line="stream">    w.<span class="fn">Header</span>().<span class="fn">Set</span>(<span class="str">"X-Engine"</span>, <span class="str">"std"</span>)</span>
+              <span class="code-line" data-line="stream">    fmt.<span class="fn">Fprintf</span>(w, <span class="str">"user=%s\n"</span>, id)</span>
+              <span class="code-line" data-line="none">})</span>
+            </div>
+          </div>
+
+          <div class="ergo-col">
+            <div class="ergo-head">
+              <span>Zig with Lighting</span>
+              <span>lighting</span>
+            </div>
+            <div class="ergo-code">
+              <span class="code-line is-lit" data-line="mux"><span class="kw">var</span> mux = http.ServeMux.<span class="fn">init</span>(allocator);</span>
+              <span class="code-line is-lit" data-line="mux"><span class="kw">defer</span> mux.<span class="fn">deinit</span>();</span>
+              <span class="code-line is-lit" data-line="mux"><span class="kw">try</span> mux.<span class="fn">handleFunc</span>(<span class="str">"GET /users/{id}"</span>, <span class="kw">struct</span> {</span>
+              <span class="code-line" data-line="none">    <span class="kw">fn</span> <span class="fn">call</span>(w: *http.ResponseWriter, r: *http.Request) !<span class="kw">void</span> {</span>
+              <span class="code-line" data-line="param">        <span class="kw">const</span> id = r.<span class="fn">pathValue</span>(<span class="str">"id"</span>) <span class="kw">orelse</span> <span class="str">""</span>;</span>
+              <span class="code-line" data-line="stream">        <span class="kw">try</span> w.<span class="fn">header</span>().<span class="fn">set</span>(<span class="str">"X-Engine"</span>, <span class="str">"lighting"</span>);</span>
+              <span class="code-line" data-line="stream">        <span class="kw">try</span> w.<span class="fn">writer</span>().<span class="fn">print</span>(<span class="str">"user={s}\n"</span>, .{id});</span>
+              <span class="code-line" data-line="none">    }</span>
+              <span class="code-line" data-line="none">}.call);</span>
+            </div>
+          </div>
+        </div>
+
+        <a href="./docs/go-comparison.html" class="cta-bolt">
+          <span>Read the Go migration guide</span>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 10h12M11 5l5 5-5 5"></path>
+          </svg>
+        </a>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="container">
+        <h2>Launch runnable services in one command.</h2>
+        <p class="stage-desc">Clone the repository and run any self-contained reference application to see routing, SQLite persistence, WebSockets, and static streaming in action.</p>
+
+        <div class="cookbook-table">
+          <a href="./docs/cookbook/hello.html" class="cookbook-row">
+            <span class="cookbook-cmd">make run-hello</span>
+            <span class="cookbook-summary">Pattern routing, path parameters, structured request logging middleware, and Slowloris timeout configuration.</span>
+            <span class="cookbook-jump">Cookbook &rarr;</span>
+          </a>
+          <a href="./docs/cookbook/todo.html" class="cookbook-row">
+            <span class="cookbook-cmd">make run-todo</span>
+            <span class="cookbook-summary">Compile-time state injection with Handler.bind, SQLite storage, JSON REST endpoints, and an embedded dark-mode SPA.</span>
+            <span class="cookbook-jump">Cookbook &rarr;</span>
+          </a>
+          <a href="./docs/cookbook/ws.html" class="cookbook-row">
+            <span class="cookbook-cmd">make run-ws</span>
+            <span class="cookbook-summary">RFC 6455 WebSocket upgrade handshake, frame masking checks, automatic ping/pong control replies, and live browser chat.</span>
+            <span class="cookbook-jump">Cookbook &rarr;</span>
+          </a>
+          <a href="./docs/cookbook/fs.html" class="cookbook-row">
+            <span class="cookbook-cmd">make run-fs</span>
+            <span class="cookbook-summary">Zero-allocation static file streaming with HTTP Range byte seeking, ETag caching, and adaptive directory browsing.</span>
+            <span class="cookbook-jump">Cookbook &rarr;</span>
+          </a>
+        </div>
+
+        <a href="./docs/getting-started/installation.html" class="cta-bolt">
+          <span>Install Lighting with build.zig.zon</span>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 10h12M11 5l5 5-5 5"></path>
+          </svg>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <p class="footer-meta">Lighting for Zig 0.17. MIT Licensed.</p>
+      <ul class="footer-nav">
+        <li><a href="./docs/">Documentation</a></li>
+        <li><a href="./apidocs/index.html">API reference</a></li>
+        <li><a href="./bench/latest.html">Benchmarks</a></li>
+        <li><a href="https://github.com/jiacai2050/lighting">GitHub</a></li>
+        <li><a href="https://github.com/jiacai2050/lighting/discussions">Discussions</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      /* Scrolled Navbar Surface Separation */
+      var header = document.getElementById('site-header');
+      function onScroll() {
+        if (window.scrollY > 16) {
+          header.classList.add('is-scrolled');
+        } else {
+          header.classList.remove('is-scrolled');
+        }
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+
+      /* Adaptive Color Theme Controller (Auto / Light / Dark) */
+      var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      var themeBtns = document.querySelectorAll('[data-theme-opt]');
+
+      function resolveTheme(pref) {
+        if (pref === 'light' || pref === 'dark') return pref;
+        return (!mql || mql.matches) ? 'dark' : 'light';
+      }
+
+      function applyThemePref(pref, persist) {
+        var resolved = resolveTheme(pref);
+        document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.setAttribute('data-theme-pref', pref);
+        themeBtns.forEach(function (btn) {
+          var active = btn.getAttribute('data-theme-opt') === pref;
+          btn.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+        if (persist) {
+          try {
+            localStorage.setItem('lighting-theme-pref', pref);
+          } catch (e) {}
+        }
+        if (window.redrawHeroStatic) window.redrawHeroStatic();
+      }
+
+      applyThemePref(document.documentElement.getAttribute('data-theme-pref') || 'auto', false);
+
+      themeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyThemePref(btn.getAttribute('data-theme-opt'), true);
+        });
+      });
+
+      if (mql && mql.addEventListener) {
+        mql.addEventListener('change', function () {
+          var curPref = document.documentElement.getAttribute('data-theme-pref') || 'auto';
+          if (curPref === 'auto') applyThemePref('auto', false);
+        });
+      }
+
+      /* Living Fiber-Optic Packet Canvas in Hero (Dark & Light Adaptive) */
+      var canvas = document.getElementById('fiber-canvas');
+      var hero = document.getElementById('hero-stage');
+      var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (canvas && canvas.getContext) {
+        var ctx = canvas.getContext('2d');
+        var width = 0;
+        var height = 0;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var pointerX = 0.5;
+        var pointerY = 0.32;
+        var targetX = 0.5;
+        var targetY = 0.32;
+        var heroVisible = true;
+        var boostFrames = 0;
+
+        var lanes = [];
+        var LANE_COUNT = 34;
+
+        function seedLanes() {
+          lanes = [];
+          for (var i = 0; i < LANE_COUNT; i++) {
+            var spread = (i / (LANE_COUNT - 1)) * 2 - 1;
+            lanes.push({
+              spread: spread,
+              speed: 0.0028 + (i % 7) * 0.00065,
+              offset: (i * 0.173) % 1,
+              len: 0.09 + (i % 5) * 0.025,
+              amber: i % 3 !== 0
+            });
+          }
+        }
+        seedLanes();
+
+        function resize() {
+          var rect = hero.getBoundingClientRect();
+          width = Math.max(320, Math.floor(rect.width));
+          height = Math.max(520, Math.floor(rect.height));
+          canvas.width = width * dpr;
+          canvas.height = height * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        window.addEventListener('pointermove', function (e) {
+          targetX = e.clientX / Math.max(1, window.innerWidth);
+          targetY = Math.min(1, Math.max(0, e.clientY / Math.max(1, height)));
+        }, { passive: true });
+
+        window.triggerCanvasBurst = function () {
+          boostFrames = 32;
+        };
+
+        function paintOnce(advance) {
+          ctx.clearRect(0, 0, width, height);
+          var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+          pointerX += (targetX - pointerX) * 0.06;
+          pointerY += (targetY - pointerY) * 0.06;
+
+          var vanishX = width * (0.5 + (pointerX - 0.5) * 0.18);
+          var vanishY = height * (0.24 + (pointerY - 0.3) * 0.1);
+
+          ctx.lineWidth = 1;
+          for (var r = 1; r <= 6; r++) {
+            var ry = vanishY + Math.pow(r / 6, 1.8) * (height - vanishY);
+            ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.045)' : 'rgba(255, 255, 255, 0.028)';
+            ctx.beginPath();
+            ctx.moveTo(0, ry);
+            ctx.lineTo(width, ry);
+            ctx.stroke();
+          }
+
+          var speedMul = boostFrames > 0 ? 2.8 : 1;
+          if (advance && boostFrames > 0) boostFrames--;
+
+          for (var i = 0; i < lanes.length; i++) {
+            var lane = lanes[i];
+            var endX = width * 0.5 + lane.spread * width * 0.85;
+            var endY = height * 1.04;
+            var ctrlX = vanishX + lane.spread * width * 0.22;
+            var ctrlY = vanishY + (height - vanishY) * 0.44;
+
+            if (isLight) {
+              ctx.strokeStyle = lane.amber ? 'rgba(217, 119, 6, 0.09)' : 'rgba(2, 132, 199, 0.08)';
+            } else {
+              ctx.strokeStyle = lane.amber ? 'rgba(255, 176, 32, 0.055)' : 'rgba(56, 189, 248, 0.045)';
+            }
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(vanishX, vanishY);
+            ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+            ctx.stroke();
+
+            if (advance && !prefersReduced) {
+              lane.offset = (lane.offset + lane.speed * speedMul) % 1;
+            }
+
+            var t0 = lane.offset;
+            var t1 = Math.min(1, t0 + lane.len);
+
+            var inv0 = 1 - t0;
+            var p0x = inv0 * inv0 * vanishX + 2 * inv0 * t0 * ctrlX + t0 * t0 * endX;
+            var p0y = inv0 * inv0 * vanishY + 2 * inv0 * t0 * ctrlY + t0 * t0 * endY;
+
+            var inv1 = 1 - t1;
+            var p1x = inv1 * inv1 * vanishX + 2 * inv1 * t1 * ctrlX + t1 * t1 * endX;
+            var p1y = inv1 * inv1 * vanishY + 2 * inv1 * t1 * ctrlY + t1 * t1 * endY;
+
+            var grad = ctx.createLinearGradient(p0x, p0y, p1x, p1y);
+            if (isLight) {
+              if (lane.amber) {
+                grad.addColorStop(0, 'rgba(234, 88, 12, 0)');
+                grad.addColorStop(0.7, 'rgba(234, 88, 12, 0.55)');
+                grad.addColorStop(1, 'rgba(180, 83, 9, 0.92)');
+              } else {
+                grad.addColorStop(0, 'rgba(2, 132, 199, 0)');
+                grad.addColorStop(0.7, 'rgba(2, 132, 199, 0.48)');
+                grad.addColorStop(1, 'rgba(3, 105, 161, 0.88)');
+              }
+            } else {
+              if (lane.amber) {
+                grad.addColorStop(0, 'rgba(255, 176, 32, 0)');
+                grad.addColorStop(0.7, 'rgba(255, 176, 32, 0.55)');
+                grad.addColorStop(1, 'rgba(255, 238, 190, 0.95)');
+              } else {
+                grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+                grad.addColorStop(0.7, 'rgba(56, 189, 248, 0.45)');
+                grad.addColorStop(1, 'rgba(224, 242, 254, 0.9)');
+              }
+            }
+
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = isLight ? 2.0 : 1.85;
+            ctx.beginPath();
+            ctx.moveTo(p0x, p0y);
+            ctx.lineTo(p1x, p1y);
+            ctx.stroke();
+          }
+        }
+
+        window.redrawHeroStatic = function () {
+          paintOnce(false);
+        };
+
+        function loop() {
+          paintOnce(true);
+          if (!prefersReduced && heroVisible) {
+            requestAnimationFrame(loop);
+          }
+        }
+
+        if ('IntersectionObserver' in window) {
+          var io = new IntersectionObserver(function (entries) {
+            var wasVisible = heroVisible;
+            heroVisible = entries[0].isIntersecting;
+            if (!wasVisible && heroVisible && !prefersReduced) {
+              requestAnimationFrame(loop);
+            }
+          });
+          io.observe(hero);
+        }
+
+        loop();
+      }
+
+      /* Interactive Hero Protocol Console */
+      var modes = {
+        routing: {
+          file: 'examples/hello/main.zig',
+          code: [
+            '<span class="kw">const</span> std = <span class="kw">@import</span>(<span class="str">"std"</span>);',
+            '<span class="kw">const</span> http = <span class="kw">@import</span>(<span class="str">"lighting"</span>);',
+            '',
+            '<span class="kw">pub fn</span> <span class="fn">main</span>(init: std.process.Init) !<span class="kw">void</span> {',
+            '    <span class="kw">var</span> mux = http.ServeMux.<span class="fn">init</span>(init.gpa);',
+            '    <span class="kw">defer</span> mux.<span class="fn">deinit</span>();',
+            '',
+            '    <span class="kw">try</span> mux.<span class="fn">handleFunc</span>(<span class="str">"GET /users/{id}"</span>, <span class="kw">struct</span> {',
+            '        <span class="kw">fn</span> <span class="fn">serve</span>(w: *http.ResponseWriter, r: *http.Request) !<span class="kw">void</span> {',
+            '            <span class="kw">const</span> id = r.<span class="fn">pathValue</span>(<span class="str">"id"</span>) <span class="kw">orelse</span> <span class="str">"guest"</span>;',
+            '            <span class="kw">try</span> w.<span class="fn">writer</span>().<span class="fn">print</span>(<span class="str">"Hello, user {s}!\\n"</span>, .{id});',
+            '        }',
+            '    }.serve);',
+            '',
+            '    <span class="kw">var</span> log = http.LoggingHandler{ .next = mux.<span class="fn">handler</span>() };',
+            '    <span class="kw">var</span> srv = http.Server.<span class="fn">init</span>(init.gpa, init.io, .{',
+            '        .handler = log.<span class="fn">handler</span>(),',
+            '    });',
+            '    <span class="kw">try</span> srv.<span class="fn">listenAndServe</span>(<span class="str">"127.0.0.1"</span>, 7000);',
+            '}'
+          ].join('\n'),
+          probes: [
+            {
+              name: 'GET /users/42',
+              wire: '<span class="req-line">&gt; GET /users/42 HTTP/1.1</span>\n&gt; Host: 127.0.0.1:7000\n&gt; Connection: keep-alive\n\n<span class="res-line">&lt; HTTP/1.1 200 OK</span>\n&lt; Content-Type: text/plain; charset=utf-8\n&lt; Content-Length: 16\n\n<span class="payload-line">Hello, user 42!</span>',
+              left: '654.6k req/s dynamic',
+              right: '0 heap copies on parse'
+            },
+            {
+              name: 'DELETE /users/42',
+              wire: '<span class="req-line">&gt; DELETE /users/42 HTTP/1.1</span>\n&gt; Host: 127.0.0.1:7000\n\n<span class="res-line">&lt; HTTP/1.1 405 Method Not Allowed</span>\n&lt; Allow: GET, HEAD\n&lt; Content-Length: 19\n\n<span class="payload-line">Method Not Allowed</span>',
+              left: 'Auto Allow discovery',
+              right: 'RFC 9110 compliant'
+            }
+          ]
+        },
+        state: {
+          file: 'examples/todo/main.zig',
+          code: [
+            '<span class="kw">const</span> TodoApp = <span class="kw">struct</span> {',
+            '    db: *Sqlite,',
+            '',
+            '    <span class="kw">pub fn</span> <span class="fn">list</span>(self: *TodoApp, w: *http.ResponseWriter, r: *http.Request) !<span class="kw">void</span> {',
+            '        <span class="kw">const</span> items = <span class="kw">try</span> self.db.<span class="fn">fetchAll</span>(r.arena);',
+            '        <span class="kw">try</span> w.<span class="fn">header</span>().<span class="fn">set</span>(<span class="str">"Content-Type"</span>, <span class="str">"application/json"</span>);',
+            '        <span class="kw">try</span> std.json.<span class="fn">stringify</span>(items, .{}, w.<span class="fn">writer</span>());',
+            '    }',
+            '};',
+            '',
+            '<span class="cmt">// Compile-time type-checked pointer binding</span>',
+            '<span class="kw">try</span> mux.<span class="fn">handle</span>(',
+            '    <span class="str">"GET /api/todos"</span>,',
+            '    http.Handler.<span class="fn">bind</span>(*TodoApp, &amp;app, TodoApp.list),',
+            ');'
+          ].join('\n'),
+          probes: [
+            {
+              name: 'GET /api/todos',
+              wire: '<span class="req-line">&gt; GET /api/todos HTTP/1.1</span>\n&gt; Accept: application/json\n\n<span class="res-line">&lt; HTTP/1.1 200 OK</span>\n&lt; Content-Type: application/json\n\n<span class="payload-line">[{"id":1,"task":"Benchmark zio backend","done":true}]</span>',
+              left: 'Scoped r.arena scratch',
+              right: 'Fat-pointer dispatch'
+            },
+            {
+              name: 'HEAD /api/todos',
+              wire: '<span class="req-line">&gt; HEAD /api/todos HTTP/1.1</span>\n&gt; Accept: application/json\n\n<span class="res-line">&lt; HTTP/1.1 200 OK</span>\n&lt; Content-Type: application/json\n\n<span class="payload-line">(payload elided automatically on HEAD)</span>',
+              left: '64 KB arena cap',
+              right: 'Zero global state'
+            }
+          ]
+        },
+        ws: {
+          file: 'examples/ws/main.zig',
+          code: [
+            '<span class="kw">fn</span> <span class="fn">chatEndpoint</span>(w: *http.ResponseWriter, req: *http.Request) !<span class="kw">void</span> {',
+            '    <span class="kw">var</span> ws = <span class="kw">try</span> http.WebSocket.<span class="fn">upgrade</span>(w, req, .{',
+            '        .max_message_size = 64 * 1024,',
+            '    });',
+            '',
+            '    <span class="kw">while</span> (<span class="kw">try</span> ws.<span class="fn">readMessage</span>(req.arena)) |frame| {',
+            '        <span class="kw">if</span> (frame.opcode == .text) {',
+            '            <span class="kw">try</span> ws.<span class="fn">writeText</span>(frame.payload);',
+            '        }',
+            '    }',
+            '}'
+          ].join('\n'),
+          probes: [
+            {
+              name: '101 Upgrade',
+              wire: '<span class="req-line">&gt; GET /ws HTTP/1.1</span>\n&gt; Upgrade: websocket\n&gt; Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\n\n<span class="res-line">&lt; HTTP/1.1 101 Switching Protocols</span>\n&lt; Upgrade: websocket\n&lt; Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=',
+              left: 'Same socket fiber',
+              right: 'RFC 6455 verified'
+            },
+            {
+              name: 'Masked frame',
+              wire: '<span class="req-line">&gt; FRAME [FIN=1, OP=TEXT, MASK=1]</span>\n&gt; "hello zig fibers"\n\n<span class="res-line">&lt; FRAME [FIN=1, OP=TEXT, MASK=0]</span>\n<span class="payload-line">&lt; "hello zig fibers"</span>',
+              left: '64 KB frame guard',
+              right: 'In-place unmasking'
+            }
+          ]
+        },
+        range: {
+          file: 'examples/fs/main.zig',
+          code: [
+            '<span class="kw">var</span> assets = http.FileServer.<span class="fn">init</span>(init.io, .{',
+            '    .root_dir = <span class="str">"./public"</span>,',
+            '    .enable_etag = <span class="kw">true</span>,',
+            '    .enable_directory_listing = <span class="kw">true</span>,',
+            '});',
+            '',
+            '<span class="kw">try</span> mux.<span class="fn">handle</span>(',
+            '    <span class="str">"GET /files/{path...}"</span>,',
+            '    http.<span class="fn">stripPrefix</span>(<span class="str">"/files"</span>, assets.<span class="fn">handler</span>()),',
+            ');'
+          ].join('\n'),
+          probes: [
+            {
+              name: 'Range bytes',
+              wire: '<span class="req-line">&gt; GET /files/capture.bin HTTP/1.1</span>\n&gt; Range: bytes=0-4095\n\n<span class="res-line">&lt; HTTP/1.1 206 Partial Content</span>\n&lt; Content-Range: bytes 0-4095/1048576\n&lt; ETag: "100000-62a1f4c0"',
+              left: '574.0k req/s static',
+              right: '93 µs P99 latency'
+            },
+            {
+              name: 'ETag cache',
+              wire: '<span class="req-line">&gt; GET /files/capture.bin HTTP/1.1</span>\n&gt; If-None-Match: "100000-62a1f4c0"\n\n<span class="res-line">&lt; HTTP/1.1 304 Not Modified</span>\n&lt; ETag: "100000-62a1f4c0"\n&lt; Content-Length: 0',
+              left: 'Zero payload I/O',
+              right: 'Dot-segment traversal safe'
+            }
+          ]
+        }
+      };
+
+      var activeMode = 'routing';
+      var codeEl = document.getElementById('console-code');
+      var fileEl = document.getElementById('console-file');
+      var probesEl = document.getElementById('wire-probes');
+      var wireBodyEl = document.getElementById('wire-body');
+      var statLeftEl = document.getElementById('wire-stat-left');
+      var statRightEl = document.getElementById('wire-stat-right');
+
+      function setProbe(index) {
+        var p = modes[activeMode].probes[index];
+        wireBodyEl.innerHTML = p.wire;
+        statLeftEl.textContent = p.left;
+        statRightEl.textContent = p.right;
+        probesEl.querySelectorAll('.seg-tab').forEach(function (b, idx) {
+          b.setAttribute('aria-selected', idx === index ? 'true' : 'false');
+        });
+        if (window.triggerCanvasBurst) window.triggerCanvasBurst();
+      }
+
+      function setMode(key) {
+        activeMode = key;
+        var m = modes[key];
+        fileEl.textContent = m.file;
+        codeEl.innerHTML = m.code;
+        probesEl.innerHTML = '';
+        m.probes.forEach(function (p, idx) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'seg-tab';
+          b.setAttribute('role', 'tab');
+          b.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
+          b.textContent = p.name;
+          b.addEventListener('click', function () { setProbe(idx); });
+          probesEl.appendChild(b);
+        });
+        setProbe(0);
+      }
+
+      document.querySelectorAll('[data-mode]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('[data-mode]').forEach(function (b) {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          setMode(btn.getAttribute('data-mode'));
+        });
+      });
+      setMode('routing');
+
+      /* Stage 2: Benchmark Reactor */
+      var bench = {
+        ping: {
+          qps: { zio: [1.0, '741.5k req/s', '1.05s'], rust: [0.815, '604.1k req/s', '1.35s'], std: [0.677, '501.7k req/s', '1.6s'], go: [0.483, '357.8k req/s', '2.2s'] },
+          p99: { zio: [0.043, '73 µs', '1.0s'], rust: [0.051, '87 µs', '1.2s'], std: [0.062, '106 µs', '1.4s'], go: [1.0, '1,700 µs', '2.8s'] },
+          rss: { zio: [0.389, '6.8 MB', '1.1s'], rust: [0.514, '9.0 MB', '1.4s'], std: [0.954, '16.7 MB', '2.0s'], go: [1.0, '17.5 MB', '2.2s'] }
+        },
+        users: {
+          qps: { zio: [1.0, '654.6k req/s', '1.1s'], rust: [0.928, '607.3k req/s', '1.25s'], std: [0.760, '497.2k req/s', '1.55s'], go: [0.532, '348.1k req/s', '2.25s'] },
+          p99: { zio: [0.058, '90 µs', '1.05s'], rust: [0.058, '90 µs', '1.05s'], std: [0.069, '107 µs', '1.3s'], go: [1.0, '1,550 µs', '2.7s'] },
+          rss: { zio: [0.389, '6.8 MB', '1.1s'], rust: [0.514, '9.0 MB', '1.4s'], std: [0.954, '16.7 MB', '2.0s'], go: [1.0, '17.5 MB', '2.2s'] }
+        },
+        echo: {
+          qps: { zio: [0.978, '528.9k req/s', '1.2s'], rust: [1.0, '541.0k req/s', '1.15s'], std: [0.839, '453.9k req/s', '1.5s'], go: [0.436, '235.9k req/s', '2.6s'] },
+          p99: { zio: [0.050, '101 µs', '1.05s'], rust: [0.057, '116 µs', '1.2s'], std: [0.058, '117 µs', '1.25s'], go: [1.0, '2,020 µs', '2.9s'] },
+          rss: { zio: [0.389, '6.8 MB', '1.1s'], rust: [0.514, '9.0 MB', '1.4s'], std: [0.954, '16.7 MB', '2.0s'], go: [1.0, '17.5 MB', '2.2s'] }
+        },
+        files: {
+          qps: { zio: [0.974, '574.0k req/s', '1.15s'], rust: [1.0, '589.5k req/s', '1.1s'], std: [0.841, '495.6k req/s', '1.45s'], go: [0.538, '317.2k req/s', '2.3s'] },
+          p99: { zio: [0.061, '93 µs', '1.05s'], rust: [0.064, '98 µs', '1.15s'], std: [0.071, '108 µs', '1.3s'], go: [1.0, '1,520 µs', '2.7s'] },
+          rss: { zio: [0.389, '6.8 MB', '1.1s'], rust: [0.514, '9.0 MB', '1.4s'], std: [0.954, '16.7 MB', '2.0s'], go: [1.0, '17.5 MB', '2.2s'] }
+        }
+      };
+
+      var curRoute = 'ping';
+      var curMetric = 'qps';
+
+      function syncBench() {
+        var data = bench[curRoute][curMetric];
+        document.querySelectorAll('#reactor-lanes .lane').forEach(function (lane) {
+          var key = lane.getAttribute('data-impl');
+          var row = data[key];
+          var bar = lane.querySelector('.lane-bar');
+          bar.style.setProperty('--ratio', String(row[0]));
+          bar.style.setProperty('--speed', row[2]);
+          lane.querySelector('.lane-readout').textContent = row[1];
+        });
+      }
+
+      document.querySelectorAll('#route-tabs .seg-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('#route-tabs .seg-tab').forEach(function (b) {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          curRoute = btn.getAttribute('data-route');
+          syncBench();
+        });
+      });
+
+      document.querySelectorAll('#metric-tabs .seg-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('#metric-tabs .seg-tab').forEach(function (b) {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          curMetric = btn.getAttribute('data-metric');
+          syncBench();
+        });
+      });
+
+      /* Stage 3: Zero-Copy Lifecycle Inspector */
+      var stageMeta = [
+        {
+          title: 'Stage: Fiber accept & deadline arm',
+          tokens: ['tok-ka'],
+          detail: 'Invariant: Slowloris headers exceeding 5 seconds abort cleanly before entering user handlers.'
+        },
+        {
+          title: 'Stage: Zero-copy buffer slicing',
+          tokens: ['tok-method', 'tok-path', 'tok-proto', 'tok-host'],
+          detail: 'Zero-copy: req.method, req.path, and header slices borrow directly from the connection ring buffer.'
+        },
+        {
+          title: 'Stage: Wildcard decision-tree match',
+          tokens: ['tok-method', 'tok-path'],
+          detail: 'Router: req.pathValue("id") returns slice "42" in O(segments) with zero heap allocations.'
+        },
+        {
+          title: 'Stage: Keep-Alive flush & 64 KB reset',
+          tokens: ['tok-ka'],
+          detail: 'Memory: arena.reset(.{ .retain_with_limit = 65536 }) reclaims request memory immediately.'
+        }
+      ];
+
+      function selectStage(idx) {
+        var meta = stageMeta[idx];
+        document.getElementById('vis-stage-title').textContent = meta.title;
+        document.getElementById('vis-detail').textContent = meta.detail;
+
+        document.querySelectorAll('.slice-hl').forEach(function (el) {
+          el.classList.toggle('is-active', meta.tokens.indexOf(el.id) !== -1);
+        });
+
+        for (var n = 0; n < 4; n++) {
+          var rect = document.getElementById('node-' + n);
+          rect.classList.toggle('is-active', n === idx);
+        }
+      }
+
+      document.querySelectorAll('[data-stage]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('[data-stage]').forEach(function (b) {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          selectStage(parseInt(btn.getAttribute('data-stage'), 10));
+        });
+      });
+      selectStage(0);
+
+      /* Stage 4: Go <-> Zig Concept Highlighter */
+      document.querySelectorAll('#ergo-tabs .seg-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-ergo');
+          document.querySelectorAll('#ergo-tabs .seg-tab').forEach(function (b) {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.querySelectorAll('.ergo-matrix .code-line').forEach(function (line) {
+            line.classList.toggle('is-lit', line.getAttribute('data-line') === target);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

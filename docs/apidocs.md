@@ -2,7 +2,7 @@
 
 The interactive HTML API reference for Lighting is automatically generated from Zig doc comments via `zig build docs`.
 
-- **[👉 Launch Lighting API Documentation](/lighting/apidocs/index.html)**
+- **[👉 Launch Lighting API Documentation](../apidocs/index.html)**
 
 ---
 
